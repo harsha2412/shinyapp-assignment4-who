@@ -28,4 +28,25 @@ unique(disease_data$indicator_name)
 # longitudinal data check for one country 
 afghanistan_data <- disease_data %>%                                                                                                                                                                                                                                                    
   filter(setting == "Afghanistan") 
-unique(afghanistan_data$date)  
+unique(afghanistan_data$date) 
+
+
+# country count check for prevalence, can comment later
+disease_data %>%                                                                                                                                                                                                                                                                        
+  filter(grepl("prevalence", indicator_name,                                                                                                                                                                                                                                            
+               ignore.case = TRUE)) %>%                                                                                                                                                                                                                                                 
+  group_by(indicator_name) %>%
+  summarise(countries = n_distinct(setting)) %>%                                                                                                                                                                                                                                        
+  print(n = 100)
+
+## Data Changes for specific Tabs 
+
+# For the map view we want the diabetes ./ hyperrension prevalene only
+
+map_indicators <- disease_data %>%                                                                                                                                                                                                                                                      
+  filter(grepl("prevalence", indicator_name, ignore.case = TRUE),
+         grepl("age-standardized", indicator_name)) %>%  # all country data (192 is available only for age standardized 30 year+ prevalence)                                                                                                                                                                                                                                
+  pull(indicator_name) %>%
+  unique()
+
+print(map_indicators)
