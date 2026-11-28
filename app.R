@@ -82,7 +82,7 @@ server <- function(input, output, session) {
   })
   
   output$map_description <- renderText({
-    "Map output will appear here."
+    "Map Output"
   })
   
   
