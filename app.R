@@ -135,11 +135,10 @@ server <- function(input, output, session) {
   
   output$map_plot <- renderPlotly({
     md <- map_reactive()
-    
     # Create discrete color palette for 5 classes
     class_levels <- levels(md$class)
-    colors <- c("#FFFFB2", "#FECC5C", "#FD8D3C",
-                "#F03B20", "#BD0026")
+    colors <- c("#edf8fb", "#b3cde3", "#8c96c6",
+                "#8856a7", "#810f7c")
     md$class_num <- as.numeric(md$class)
     
     md$hover_text <- paste0(
@@ -189,12 +188,12 @@ server <- function(input, output, session) {
         title = list(text = input$map_indicator,
                      font = list(size = 16)),
         margin = list(l = 0, r = 0, t = 40, b = 0),
-        height = 1000,
+        height = 500,
         geo = list(
           showframe = FALSE,
           showcoastlines = TRUE,
           showocean = TRUE,
-          oceancolor = "lightblue",
+          oceancolor = "#d9d9d9",
           bgcolor = "white",
           projection = list(type = "equirectangular"), #options: equirectangular, orthographic, natural earth, robinson 
           lataxis = list(range = c(-60, 85)),
