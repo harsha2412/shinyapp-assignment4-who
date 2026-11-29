@@ -13,40 +13,56 @@ ui <- navbarPage(
   # Map View 
   # To Dos: 
   # 1. Add descriptions on prevalence
-  # 2. Add description for each classification method and commentary on which one is better and why is this important 
-  # 3 Fix the size of the map 
-  # 4. Move the table to the right and a sorted country list. 
-  tabPanel("Map View",                                                                                                                                                                                                                                                                       
-           fluidRow(   
+  # 2. Add description for each classification method and commentary on which one is better and why is this important: done
+  # 3 Fix the size of the map: done
+  # 4. Move the table to the right and a sorted country list: done
+  tabPanel("Map View",
+           fluidRow(
              column(12,
                     h2("Overview"),
-                    p("This app explores global diabetes and",
-                      "hypertension prevalence data usin the",
-                      "WHO Non Communicable Dataset on health inequality. Source: https://www.who.int/data/sets/health-inequality-monitor-dataset#ncd "),
-                    p("Data covers 192 countries with",
-                      "demographic breakdowns by Sex, Place",
-                      "of residence, Education, and Employment."),
-                    hr(),
-                    h4("Global Prevalence Summary for both diseases"),
-                    tableOutput("global_prevalence_table"),
-                    hr()
+                    p("This app explores global diabetes and hypertension prevalence data using the WHO Non Communicable Dataset on health inequality. Source: https://www.who.int/data/sets/health-inequality-monitor-dataset#ncd"),
+                    p("Data covers 192 countries with demographic breakdowns by Sex, Place of residence, Education, and Employment.")
              )
            ),
+           hr(),
            sidebarLayout(
              sidebarPanel(
-               selectInput("map_indicator", "Select Disease:",
-                           choices = map_indicators),
-               selectInput("map_class_method", "Select Classification Strategy:",
-                           choices = c("Equal Interval",
-                                       "Quantile",
-                                       "Natural Jenks")),
-               helpText("Choropleth map of prevalence by country"), 
-               width=3
+               radioButtons("map_indicator",
+                            "Select Disease:",
+                            choices = map_indicators),
+               hr(),
+               selectInput("map_class_method",
+                           "Classification Strategy for the Choropleth Maps:",
+                           choices = c("Natural Jenks",
+                                       "Equal Interval",
+                                       "Quantile")),
+               hr(),
+               h5("About Classification (number of classes= 5)"),
+               p(strong("Equal Interval:"),
+                 "This is a fixed width interval classification strategy where we divide the observed values into n equal classes such that the width of the interval in each class is equal. These intervals are created by dividing the range of the entire data by the number of classes. This method is useful when comparing maps across different indicators/diseases as the colors would mean the same thing. We can force the intervals to be exactly the same for this"),
+               p(strong("Quantile:"),
+                 "This is a quantile based classification strategy where each interval has about the same number of units (countries here). These intervals are created by sorting the values for each country and segmenting by number of countries/ classes, we use the quantile function in the code directly. This strategy is useful when we are interested in the top x% or relative ranking across countries."),
+               p(strong("Natural Jenks:"),
+                 "This is a clustering based segmentation approach which aims to reduce the variance within the intervals and increase the disparity across different intervals. This ensures that we dont have large jumps within the same interval or color group. We use the classInt library to do the clustering optimally. This is the best strategy when analysing stand alone geo data. "),
+               hr(),
+               numericInput("top_n", "Top N Countries:",
+                            value = 10, min = 1,
+                            max = 192, step = 1),
+               width = 3
              ),
              mainPanel(
+               h4("Global Prevalence Summary"),
+               tableOutput("global_prevalence_table"),
+               hr(),
+               h4("Prevalence Heat Map across Countries"),
                plotlyOutput("map_plot", height = "600px"),
-               tags$p(tags$em("Drag to rotate, scroll to zoom"),
-                      style = "text-align:center; color:grey;"),
+               tags$p(tags$em(
+                 "Hover for details, scroll to zoom"),
+                 style = "text-align:center; color:grey;"),
+               hr(),
+               h4("Top Countries by Prevalence"),
+               div(DT::dataTableOutput("top_countries_table"),
+                   style = "margin: 0 auto;"),
                width = 9
              )
            )
@@ -108,7 +124,7 @@ server <- function(input, output, session) {
     # Compute breaks based on selected method
     values <- map_data$setting_average
     method <- input$map_class_method
-    
+    # na.omit/ na.rm are not needed for this dataset, added as a precaution here. 
     if (method == "Equal Interval") {
       breaks <- as.numeric(seq(min(values, na.rm = TRUE),
                   max(values, na.rm = TRUE),
@@ -119,7 +135,7 @@ server <- function(input, output, session) {
                        na.rm = TRUE))
     } else {
       breaks <- as.numeric(classInt::classIntervals(
-        na.omit(values), n = 5, style = "jenks")$brks)
+        na.omit(values), n = 5, style = "jenks")$brks) 
     }
     labels <- paste0(
       round(breaks[-length(breaks)]), "-",
@@ -133,6 +149,34 @@ server <- function(input, output, session) {
     map_data
   })
   
+  # Top N countries table
+  output$top_countries_table <- DT::renderDataTable({
+    md <- map_reactive()
+    md %>%
+      arrange(desc(setting_average)) %>%
+      head(input$top_n) %>%
+      mutate(
+        `Male (95% CI)` = paste0(
+          round(male_est, 1), "% (",
+          round(male_ci_lb, 1), "% - ",
+          round(male_ci_ub, 1), "%)"),
+        `Female (95% CI)` = paste0(
+          round(female_est, 1), "% (",
+          round(female_ci_lb, 1), "% - ",
+          round(female_ci_ub, 1), "%)")
+      ) %>%
+      mutate(Rank = row_number()) %>%
+      select(Rank,
+             Country = setting,
+             `Prevalence (%)` = setting_average,
+             `Male (95% CI)`,
+             `Female (95% CI)`) %>%
+      mutate(`Prevalence (%)` = round(
+        `Prevalence (%)`, 1))
+  }, options = list(pageLength = 192, dom = 't',
+     scrollY = "400px", scrollCollapse = TRUE),
+     rownames = FALSE)
+
   output$map_plot <- renderPlotly({
     md <- map_reactive()
     # Create discrete color palette for 5 classes
@@ -146,11 +190,11 @@ server <- function(input, output, session) {
       "Prevalence: ", round(md$setting_average, 1),
       "%<br>",
       "Male: ", round(md$male_est, 1), "% (",
-      round(md$male_ci_lb, 1), "-",
-      round(md$male_ci_ub, 1), ")<br>",
+      round(md$male_ci_lb, 1), "% - ",
+      round(md$male_ci_ub, 1), "%)<br>",
       "Female: ", round(md$female_est, 1), "% (",
-      round(md$female_ci_lb, 1), "-",
-      round(md$female_ci_ub, 1), ")"
+      round(md$female_ci_lb, 1), "% - ",
+      round(md$female_ci_ub, 1), "%)"
     )
     
     # Build a discrete legend instead of the continuous one
@@ -181,12 +225,13 @@ server <- function(input, output, session) {
           title = "Prevalence (%)",
           tickvals = seq_len(n),
           ticktext = class_levels,
-          len = 0.6
+          len = 0.6,
+          x = 0,
+          xanchor = "left"
         )
       ) %>%
       layout(
-        title = list(text = input$map_indicator,
-                     font = list(size = 16)),
+        title = FALSE,
         margin = list(l = 0, r = 0, t = 40, b = 0),
         height = 500,
         geo = list(
