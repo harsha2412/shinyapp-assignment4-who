@@ -41,13 +41,63 @@ ui <- navbarPage(
   ),
   
   # Tab 2: Global Comparison
-
+    tabPanel("Global Analysis- Differences in Sex",
+             fluidRow(   
+               column(12,
+                      h2("Paired T-test on Global data"),
+                      p("This tab runs a global comparative analysis for the", 
+                        "disease indicator selected (Diabetes or Hypertension",
+                        "prevalence) by sex (Male or Female)."),
+                      p("The data was sourced from NCD-RisC and covers 192",
+                        "countries. The hypertension prevalence was collected",
+                        "for the year 2019, and the diabetes prevalence was",
+                        "collected for the year 2022."),
+                      p("This is an exploratory analysis with the aim of",
+                      "assessing demographic differences in disease prevalence",
+                      "on a global scale. In this analysis, each country will",
+                      "serve as it's own 'pair' and all countries are weighted",
+                      "equally and considered independent from one another.",
+                      "The sample sizes for each country were not available,",
+                      "but a future analysis with countries weighted by",
+                      "population size will be considered for other disease indicators."
+                        ),
+                      hr(),
+               )
+             ),
+           sidebarLayout(
+             sidebarPanel(
+               selectInput("dis_indicator", 
+                           "Select Disease Indicator:",
+                           choices = map_indicators),
+               numericInput("sig_level",
+                            "Significance Level α (0.01 to 0.20)",
+                            value=0.05,
+                            min=0.01,
+                            max=0.20,
+                            step=0.01,
+                            updateOn = "blur"),
+               helpText("2-sample t-test for significance comparing Male vs Female")
+             ),
+             mainPanel(
+               h3("Distribution of Within-Country Differences (Male-Female)"),
+               plotlyOutput("difference_histogram"),
+               
+               hr(),
+               
+               h3("Paired T-Test Results"),
+               htmlOutput("tt_results"),
+               
+               hr()
+             ) #add interpretation?
+           )
+  )
   
   # Tab 3: Within-Country Z-Test
  
   # Tab 4: some other visualization since longitudinal data is not available for hypertension/diabetes
 
 )
+
 
 
 
@@ -85,6 +135,103 @@ server <- function(input, output, session) {
     "Map Output"
   })
   
+  # ---- Tab 2: Global paired t-test ----
+ 
+  paired_data <- reactive({
+    
+    global_indicator_data %>%
+      filter(
+        indicator_name == input$dis_indicator
+      ) %>%
+      select(indicator_name, setting, subgroup, estimate) %>%
+      pivot_wider(            #one row per country having both male and female estimates
+        names_from = subgroup,
+        values_from = estimate
+      ) %>%
+      drop_na(Male, Female) %>%
+      mutate(difference = Male - Female)    #adding variable for difference in estimate
+    
+  })
+  
+  #plotting histogram of distribution of differences using Plotly for consistency
+   output$difference_histogram <- renderPlotly({
+    
+    plot_data <- paired_data()
+    
+    plot_ly(
+      data = plot_data,
+      x = ~difference,
+      type = "histogram",
+      nbinsx = 20
+    ) %>%
+      layout(
+        title = "Distribution of Male-Female Prevalence Differences",
+        xaxis = list(title = "Difference in Prevalence (%)"),
+        yaxis = list(title = "Number of Countries"),
+        shapes = list(
+          list(
+            type = "line",
+            x0 = 0,
+            x1 = 0,
+            y0 = 0,
+            y1 = 1,
+            yref = "paper",
+            line = list(
+              dash = "dash",
+              color = "red"
+            )
+          )
+        )
+      )
+    
+  })
+   
+  #t-test
+   t_test <- reactive({
+     
+     t_data <- paired_data()
+     
+     req(nrow(t_data) >= 2)
+     
+     t.test(
+       t_data$Male,
+       t_data$Female,
+       paired = TRUE,
+       alternative = "two.sided",
+       conf.level = 1-input$sig_level
+     )
+     
+   })
+   
+   output$tt_results <- renderUI({
+     
+     test <- t_test()
+     
+     results <- data.frame(
+       Statistic = c(
+         "Number of Countries",
+         "Mean Difference (Male - Female)",
+         "CI Lower",
+         "CI Upper",
+         "T-statistic",
+         "Degrees of Freedom",
+         "P-value"
+       ),
+       
+       Value = c(
+         test$parameter + 1,
+         round(test$estimate, 2),
+         round(test$conf.int[1], 2),
+         round(test$conf.int[2], 2),
+         round(test$statistic, 2),
+         test$parameter,
+         format.pval(test$p.value, digits = 2)
+       )
+     )
+     
+     HTML(knitr::kable(results, format = "html", align = "c"))
+     
+   })
   
 }
 
