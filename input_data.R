@@ -50,3 +50,17 @@ map_indicators <- disease_data %>%
   unique()
 
 print(map_indicators)
+
+# For the dimensional analysis (age, sex, employment, etc), we will still only
+# use the user provided indicator, and additionally ask to select the dimension
+# for comparison.
+
+#narrowing down the data-set to only the disease indicators in consideration
+#using the indicator abbreviation corresponding to the two disease prevalence
+#choices
+dimension_data<- disease_data |>
+  filter(indicator_abbr %in% c("hypertension_3069","diabetes_1869"))
+
+#Pulling out choices for all the available dimensions that user can compare
+dimension_choices<- dimension_data |> pull(dimension) |> unique()
+print(dimension_choices)
