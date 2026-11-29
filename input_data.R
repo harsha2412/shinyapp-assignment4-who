@@ -58,9 +58,12 @@ print(map_indicators)
 #narrowing down the data-set to only the disease indicators in consideration
 #using the indicator abbreviation corresponding to the two disease prevalence
 #choices
-dimension_data<- disease_data |>
-  filter(indicator_abbr %in% c("hypertension_3069","diabetes_1869"))
+global_indicator_data<- disease_data |>
+  filter(indicator_abbr %in% c("hypertension_std_3079","diabetes_std_30"))
 
-#Pulling out choices for all the available dimensions that user can compare
-dimension_choices<- dimension_data |> pull(dimension) |> unique()
-print(dimension_choices)
+#Pulling out choices for all the available dimensions that user can compare in hypertension data
+dim_choices<- global_indicator_data |> pull(dimension) |> unique()
+print(dim_choices)
+
+#The only dimension for the global data is sex
+
