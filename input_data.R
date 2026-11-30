@@ -71,3 +71,4 @@ print(dim_choices)
 print(min(global_indicator_data$ci_lb))
 print(max(global_indicator_data$ci_ub))
 #A minimum of 0 and maximum of 75 will be used for axis scaling 
+
