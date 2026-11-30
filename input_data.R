@@ -50,3 +50,4 @@ map_indicators <- disease_data %>%
   unique()
 
 print(map_indicators)
+
