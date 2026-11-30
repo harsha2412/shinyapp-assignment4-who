@@ -63,38 +63,42 @@ ui <- navbarPage(
                         ),
                       hr(),
    
-               selectInput("dis_indicator", 
+               radioButtons("dis_indicator", 
                            "Select Disease Indicator:",
-                           choices = map_indicators),
+                           choices = map_indicators,
+                           inline=TRUE),
                
                hr(),
                
                h3("Prevalence Estimates by Sex"),
                
-               p("Compare male and female prevalence estimates across countries, with 95% confidence intervals."),
+               p("Compare male and female prevalence estimates across countries ranked from highest to lowest average prevalence, with 95% confidence intervals."),
                
+               
+               plotlyOutput("prevalence_ci_plot"),
+               
+               hr(),
                fluidRow(
                  column(6,
                         actionButton("prev_countries", "Previous 20")
                  ),
                  column(6,
-                        actionButton("next_countries", "Next 20")
+                        actionButton("next_countries", "Next 20"),
+                        style = "text-align: right;"
                  )
                ),
-               textOutput("country_range"),
-               
-               plotlyOutput("prevalence_ci_plot"),
+               div(style="text-align:center;",textOutput("country_range")),
                
                hr(),
                
                numericInput("sig_level",
-                            "Significance Level α (0.01 to 0.20)",
+                            "Significance Level α (0.001 to 0.20)",
                             value=0.05,
-                            min=0.01,
+                            min=0.001,
                             max=0.20,
                             step=0.01,
                             updateOn = "blur"),
-               helpText("2-sample t-test for significance comparing Male vs Female"),
+               helpText("Paired t-test for significance comparing Male vs Female across all countries"),
                
                hr(),
                
@@ -103,10 +107,17 @@ ui <- navbarPage(
                
                hr(),
                
-               h3("Paired T-Test Results"),
-               htmlOutput("tt_results"),
-               
-               #add interpretation text?
+               fluidRow(
+                 column(6,
+                        h3("Paired T-Test Results"),
+                        htmlOutput("tt_results"),
+                        ),
+                 column(6,
+                        h3("Test Interpretation"),
+                        textOutput("test_interpretation")
+                        )
+               ),
+              
                
                hr()
                
@@ -120,7 +131,6 @@ ui <- navbarPage(
   # Tab 4: some other visualization since longitudinal data is not available for hypertension/diabetes
 
 )
-
 
 
 
@@ -254,7 +264,7 @@ server <- function(input, output, session) {
         xaxis = list(title = "Prevalence (%)",
                      range = c(0, 75),
                      fixedrange = TRUE),
-        yaxis = list(title = "Country",
+        yaxis = list(title = list(text="Country",standoff=25),
                      categoryorder = "array",
                      categoryarray = rev(selected_countries$setting))
       )
@@ -375,6 +385,38 @@ server <- function(input, output, session) {
      
    })
   
+   output$test_interpretation<-renderText({
+     test<-t_test()
+     if(test$p.value<=input$sig_level){
+       paste(
+         "The test performed resulted in an average difference (Male-Female) of ",
+         round(test$estimate,2),
+         "with a p-value of ",
+         format.pval(test$p.value, digits = 2),
+         "and confidence interval ",
+         round(test$conf.int[1], 2), "to",
+         round(test$conf.int[2], 2), ".",
+         "Based on the significance level of ",
+         input$sig_level,
+         ", we can conclude that there is sufficient evidence ",
+         "of a statistically significant difference in prevelence between sexes."
+       )
+     } else {
+       paste(
+         "The test performed resulted in an average difference (Male-Female) of ",
+         round(test$estimate,2),
+         "with the p-value of ",
+         format.pval(test$p.value, digits = 2),
+         "and confidence interval ",
+         round(test$conf.int[1], 2), "to",
+         round(test$conf.int[2], 2), ".",
+         "Based on the significance level of ",
+         input$sig_level,
+         ", we can conclude that we do not have sufficient evidence ",
+         "of a statistically significant difference in prevelence between sexes"
+       )
+     }
+   })
 }
 
 shinyApp(ui = ui, server = server)
