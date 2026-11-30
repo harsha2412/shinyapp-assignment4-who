@@ -42,9 +42,9 @@ ui <- navbarPage(
   
   # Tab 2: Global Comparison
     tabPanel("Global Analysis- Differences in Sex",
-             fluidRow(   
-               column(12,
-                      h2("Paired T-test on Global data"),
+             fluidPage(   
+
+                      titlePanel("Paired T-test on Global data"),
                       p("This tab runs a global comparative analysis for the", 
                         "disease indicator selected (Diabetes or Hypertension",
                         "prevalence) by sex (Male or Female)."),
@@ -62,13 +62,31 @@ ui <- navbarPage(
                       "population size will be considered for other disease indicators."
                         ),
                       hr(),
-               )
-             ),
-           sidebarLayout(
-             sidebarPanel(
+   
                selectInput("dis_indicator", 
                            "Select Disease Indicator:",
                            choices = map_indicators),
+               
+               hr(),
+               
+               h3("Prevalence Estimates by Sex"),
+               
+               p("Compare male and female prevalence estimates across countries, with 95% confidence intervals."),
+               
+               fluidRow(
+                 column(6,
+                        actionButton("prev_countries", "Previous 20")
+                 ),
+                 column(6,
+                        actionButton("next_countries", "Next 20")
+                 )
+               ),
+               textOutput("country_range"),
+               
+               plotlyOutput("prevalence_ci_plot"),
+               
+               hr(),
+               
                numericInput("sig_level",
                             "Significance Level α (0.01 to 0.20)",
                             value=0.05,
@@ -76,9 +94,10 @@ ui <- navbarPage(
                             max=0.20,
                             step=0.01,
                             updateOn = "blur"),
-               helpText("2-sample t-test for significance comparing Male vs Female")
-             ),
-             mainPanel(
+               helpText("2-sample t-test for significance comparing Male vs Female"),
+               
+               hr(),
+               
                h3("Distribution of Within-Country Differences (Male-Female)"),
                plotlyOutput("difference_histogram"),
                
@@ -87,11 +106,15 @@ ui <- navbarPage(
                h3("Paired T-Test Results"),
                htmlOutput("tt_results"),
                
+               #add interpretation text?
+               
                hr()
-             ) #add interpretation?
-           )
-  )
-  
+               
+
+             )
+    )
+           
+ 
   # Tab 3: Within-Country Z-Test
  
   # Tab 4: some other visualization since longitudinal data is not available for hypertension/diabetes
@@ -129,6 +152,7 @@ server <- function(input, output, session) {
   
   # ---- Tab 1: Map ----
   output$map_plot <- renderPlotly({
+
   })
   
   output$map_description <- renderText({
@@ -137,6 +161,124 @@ server <- function(input, output, session) {
   
   # ---- Tab 2: Global paired t-test ----
  
+  #creating reactive function to keep track of the page
+  
+  current_page <- reactiveVal(1)
+  
+  observeEvent(input$next_countries, {
+    current_page(min(
+      current_page() + 1,
+      ceiling(nrow(country_ranking()) / 20)
+    ))
+  })
+  
+  observeEvent(input$prev_countries, {
+    current_page(max(current_page() - 1, 1))
+  })
+  
+  #creating a ranking variable for the country
+  
+  country_ranking <- reactive({
+    
+    global_indicator_data %>%
+      filter(
+        indicator_name == input$dis_indicator
+      ) %>%
+      group_by(setting) %>%
+      filter(
+        n_distinct(subgroup) == 2,
+        all(!is.na(estimate))
+      ) %>%
+      summarise(
+        avg_prevalence = mean(estimate),
+        .groups = "drop"
+      ) %>%
+      arrange(desc(avg_prevalence)) %>%
+      mutate(rank = row_number())
+    
+  })
+  
+  #resetting page when indicator is changed
+  observeEvent(
+    list(input$dis_indicator),
+    {
+      current_page(1)
+    }
+  )
+  
+  #constructing pravlanece plot
+  output$prevalence_ci_plot <- renderPlotly({
+    
+    ranking <- country_ranking()
+    
+    req(nrow(ranking) > 0)
+    
+    # Determine which countries to display
+    start <- (current_page() - 1) * 20 + 1
+    end <- min(current_page() * 20, nrow(ranking))
+    
+    selected_countries <- ranking %>%
+      slice(start:end)
+    
+    # Filter original data
+    plot_data <- global_indicator_data %>%
+      filter(
+        indicator_name == input$dis_indicator,
+        setting %in% selected_countries$setting
+      ) %>%
+      drop_na(estimate, ci_lb, ci_ub) %>%
+      mutate(
+        setting = factor(
+          setting,
+          levels = rev(selected_countries$setting)
+        )
+      )
+     
+    plot_ly(
+      data = plot_data,
+      x = ~estimate,
+      y = ~setting,
+      color = ~subgroup,
+      type = "scatter",
+      mode = "markers",
+      error_x = list(
+        type = "data",
+        symmetric = FALSE,
+        array = plot_data$ci_ub - plot_data$estimate,
+        arrayminus = plot_data$estimate - plot_data$ci_lb,
+        visible = TRUE
+      )
+    ) %>%
+      layout(
+        title = "Prevalence by Sex Across Countries",
+        xaxis = list(title = "Prevalence (%)",
+                     range = c(0, 75),
+                     fixedrange = TRUE),
+        yaxis = list(title = "Country",
+                     categoryorder = "array",
+                     categoryarray = rev(selected_countries$setting))
+      )
+    
+  })
+  
+  output$country_range <- renderText({
+    
+    ranking <- country_ranking()
+    
+    req(nrow(ranking) > 0)
+    
+    start <- (current_page() - 1) * 20 + 1
+    end <- min(current_page() * 20, nrow(ranking))
+    
+    paste(
+      "Showing countries",
+      start, "-", end,
+      "of", nrow(ranking)
+    )
+    
+  })
+  
+  #t-test for paired data
   paired_data <- reactive({
     
     global_indicator_data %>%
