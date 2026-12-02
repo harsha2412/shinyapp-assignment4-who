@@ -1,6 +1,7 @@
 library(shiny)                                                                                                                                                                                                                                                                          
 library(DT)     
 library(plotly) 
+library(shinyjs) #for disabling buttons
 library(classInt) # for natural jenks  classification strtagy for the maps display 
 # input data load from the input data file
 source("input_data.R")   
@@ -70,9 +71,10 @@ ui <- navbarPage(
   
   # Tab 2: Global Comparison
     tabPanel("Global Analysis- Differences in Sex",
-             fluidPage(   
-
-                      titlePanel("Paired T-test on Global data"),
+             useShinyjs(),
+             fluidRow(
+               column(12,
+                      h2("Paired T-test on Global data"),
                       p("This tab runs a global comparative analysis for the", 
                         "disease indicator selected (Diabetes or Hypertension",
                         "prevalence) by sex (Male or Female)."),
@@ -90,111 +92,116 @@ ui <- navbarPage(
                       "population size will be considered for other disease indicators."
                         ),
                       hr(),
+               )
+             ),
+             sidebarLayout(
+               sidebarPanel(width = 3,
    
                radioButtons("dis_indicator", 
                            "Select Disease Indicator:",
-                           choices = map_indicators,
-                           inline=TRUE),
+                           choices = map_indicators
+                            )
+                     ),
                
-               hr(),
-               
-               h3("Prevalence Estimates by Sex"),
-               
-               p("Compare male and female prevalence estimates across countries ranked from highest to lowest average prevalence, with 95% confidence intervals."),
-               
-               
-               plotlyOutput("prevalence_ci_plot"),
-               
-               fluidRow(
-                 column(6,
-                        actionButton("prev_countries", "Previous 20")
-                 ),
-                 column(6,
-                        actionButton("next_countries", "Next 20"),
-                        style = "text-align: right;"
-                 )
-               ),
-               div(style="text-align:center;",textOutput("country_range")),
-               
-               
-               hr(),
-               
-               hr(),
-               
-               plotlyOutput("difference_histogram"),
-               
-
-               hr(),
-               
-               h3("Paired t-test: Global"),
-               
-               p("The following t-test was conducted using all 192 countries, where each country contributes one paired observation (male and female prevalence). Each country was weighted equally and the significance level was set to 0.05"),
-               fluidRow(
-                 column(6,
-                        p(" "),
-                        h4("Paired T-Test Results"),
-                        htmlOutput("tt_results")
-                        ),
-                 column(6,
-                        p(" "),
-                        h4("Test Interpretation"),
-                        textOutput("test_interpretation")
-                        )
-               ),
-              
-               
-               hr(),
-               
-               h3("Paired t-test for Random Sample"),
-               
-               p("Conduct a paired t-test using a random sample of n countries (taken from the total 192 countries) and significance level α"),
-               
-             ),
-               sidebarLayout(
-                 
-                 sidebarPanel(
-                   width = 5,
-                   numericInput("sample_size",
-                                "Select Sample Size (n):",
-                                value = 30,
-                                min = 2,
-                                max = 192,
-                                step = 1
-                                ),
-                   
-                   numericInput("sig_level",
-                                "Significance Level (α) (0.001 to 0.20)",
-                                value=0.05,
-                                min=0.001,
-                                max=0.20,
-                                step=0.01
+               mainPanel(width= 9,
+                 tabsetPanel(
+                   tabPanel("Plot of Prevalence- all countries",
+                            h3("Prevalence Estimates by Sex"),
+                            p("Comparing male and female prevalence estimates across countries ranked from highest to lowest average prevalence, with 95% confidence intervals."),
+                            plotlyOutput("prevalence_ci_plot"),
+                            fluidRow(
+                              column(6,
+                              actionButton("prev_countries", "Previous 20")
+                                    ),
+                              column(6,
+                              actionButton("next_countries", "Next 20"),
+                              style = "text-align: right;"
+                                    )
+                              ),
+                            div(style="text-align:center;",textOutput("country_range")),
+                            hr()
+                            #add download button
                    ),
                    
-                   actionButton(
-                     "run_sample",
-                     "Draw Random Sample and Run T-Test",
-                     icon = icon("shuffle")
-                   )
-    
-                 ),
-                 
-                 mainPanel(
-                   width= 7,
-                          
-                   h4("Paired T-Test Results"),
-                          
-                   htmlOutput("tt_sample_results"),
-                          
-                   hr(),
-                          
-                   h4("Test Interpretation"),
-                          
-                   textOutput("tt_sample_interpretation")
-                   )
+                   tabPanel("Distribution of prevalence by sex",
+                            h3("Histogram of all Male and Female prevalence (%)"),
+                            sliderInput("bins","Number of bins:",min=5,max=30,value=20),
+                            plotlyOutput("difference_histogram"),
+                            hr()
+                   ),
                    
-                 ),
-             hr()
+                   tabPanel("Paired t-test: Global",
+                            h3("Paired t-test: Global"),
+                            
+                            p("The following t-test was conducted using all 192 countries, where each country contributes one paired observation (male and female prevalence). Each country was weighted equally and the significance level was set to 0.05"),
+                            fluidRow(
+                              column(6,
+                                     p(" "),
+                                     h4("Paired T-Test Results"),
+                                     htmlOutput("tt_results")
+                              ),
+                              column(6,
+                                     p(" "),
+                                     h4("Test Interpretation"),
+                                     textOutput("test_interpretation")
+                              )
+                            ),
+                            
+                            
+                            hr()
+                            ),
+                   
+                   tabPanel("Paired t-test: Random sample",
+                            h3("Paired t-test for Random Sample"),
+                            p("Conduct a paired t-test using a random sample of n countries (taken from the total 192 countries) and significance level α"),
+                            
+                            fluidRow(
+                              column(4,
+                                     numericInput("sample_size",
+                                                  "Select Sample Size (n):",
+                                                  value = 30,
+                                                  min = 2,
+                                                  max = 192,
+                                                  step = 1
+                                     ),
+                                     
+                                     numericInput("sig_level",
+                                                  "Significance Level (α) (0.001 to 0.20)",
+                                                  value=0.05,
+                                                  min=0.001,
+                                                  max=0.20,
+                                                  step=0.01
+                                     ),
+                                     
+                                     actionButton(
+                                       "run_sample",
+                                       "Draw Random Sample and Run T-Test",
+                                       icon = icon("shuffle")
+                                     )
+                              ),
+                              column(8,
+                                     h4("Paired T-Test Results"),
+                                     
+                                     htmlOutput("tt_sample_results"),
+                                     
+                                     hr(),
+                                     
+                                     h4("Test Interpretation"),
+                                     
+                                     textOutput("tt_sample_interpretation"),
+                                     
+                                     hr(),
+                                     
+                                     disabled(downloadButton("download_sample_data","Download CSV of sample data")),
+                                     
+                                     hr()
+                              )
+                            )
+                        )
+                   )
                )
+             )
+        )
            
  
   # Tab 3: Within-Country Z-Test
@@ -725,7 +732,23 @@ output$tt_sample_interpretation<-renderText({
   }
 })
 
+observe({
+  if (isTruthy(sampled_data())){
+    enable("download_sample_data")
+  } else {
+    disable("download_sample_data")
+  }
+})
 
+output$download_sample_data<-downloadHandler(
+  filename=function(){
+    paste0("data-sampled.csv")
+  },
+  content=function(file){
+    req(sampled_data())    #keeping as safeguard
+    write.csv(sampled_data(),file,row.names=FALSE)
+  }
+)
 
 }
 
