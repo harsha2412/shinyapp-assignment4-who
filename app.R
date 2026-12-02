@@ -105,7 +105,6 @@ ui <- navbarPage(
                
                plotlyOutput("prevalence_ci_plot"),
                
-               hr(),
                fluidRow(
                  column(6,
                         actionButton("prev_countries", "Previous 20")
@@ -117,41 +116,85 @@ ui <- navbarPage(
                ),
                div(style="text-align:center;",textOutput("country_range")),
                
-               hr(),
-               
-               numericInput("sig_level",
-                            "Significance Level α (0.001 to 0.20)",
-                            value=0.05,
-                            min=0.001,
-                            max=0.20,
-                            step=0.01,
-                            updateOn = "blur"),
-               helpText("Paired t-test for significance comparing Male vs Female across all countries"),
                
                hr(),
                
-               h3("Distribution of Within-Country Differences (Male-Female)"),
+               hr(),
+               
                plotlyOutput("difference_histogram"),
                
+
                hr(),
                
+               h3("Paired t-test: Global"),
+               
+               p("The following t-test was conducted using all 192 countries, where each country contributes one paired observation (male and female prevalence). Each country was weighted equally and the significance level was set to 0.05"),
                fluidRow(
                  column(6,
-                        h3("Paired T-Test Results"),
-                        htmlOutput("tt_results"),
+                        p(" "),
+                        h4("Paired T-Test Results"),
+                        htmlOutput("tt_results")
                         ),
                  column(6,
-                        h3("Test Interpretation"),
+                        p(" "),
+                        h4("Test Interpretation"),
                         textOutput("test_interpretation")
                         )
                ),
               
                
-               hr()
+               hr(),
                
-
-             )
-    )
+               h3("Paired t-test for Random Sample"),
+               
+               p("Conduct a paired t-test using a random sample of n countries (taken from the total 192 countries) and significance level α"),
+               
+             ),
+               sidebarLayout(
+                 
+                 sidebarPanel(
+                   width = 5,
+                   numericInput("sample_size",
+                                "Select Sample Size (n):",
+                                value = 30,
+                                min = 2,
+                                max = 192,
+                                step = 1
+                                ),
+                   
+                   numericInput("sig_level",
+                                "Significance Level (α) (0.001 to 0.20)",
+                                value=0.05,
+                                min=0.001,
+                                max=0.20,
+                                step=0.01
+                   ),
+                   
+                   actionButton(
+                     "run_sample",
+                     "Draw Random Sample and Run T-Test",
+                     icon = icon("shuffle")
+                   )
+    
+                 ),
+                 
+                 mainPanel(
+                   width= 7,
+                          
+                   h4("Paired T-Test Results"),
+                          
+                   htmlOutput("tt_sample_results"),
+                          
+                   hr(),
+                          
+                   h4("Test Interpretation"),
+                          
+                   textOutput("tt_sample_interpretation")
+                   )
+                   
+                 ),
+             hr()
+               )
            
  
   # Tab 3: Within-Country Z-Test
@@ -399,7 +442,7 @@ output$prevalence_ci_plot <- renderPlotly({
       indicator_name == input$dis_indicator,
       setting %in% selected_countries$setting
     ) %>%
-    drop_na(estimate, ci_lb, ci_ub) %>%
+    drop_na(estimate, ci_lb, ci_ub) %>%  #not necessary for this data but just in case
     mutate(
       setting = factor(
         setting,
@@ -471,34 +514,25 @@ paired_data <- reactive({
 #plotting histogram of distribution of differences using Plotly for consistency
 output$difference_histogram <- renderPlotly({
   
-  plot_data <- paired_data()
+  plot_data <- global_indicator_data %>%
+    filter(
+      indicator_name == input$dis_indicator
+    ) %>%
+    drop_na(estimate) 
   
   plot_ly(
     data = plot_data,
-    x = ~difference,
+    x = ~estimate,
+    color= ~subgroup,
     type = "histogram",
-    nbinsx = 20
+    xbins = 20,
+    alpha= 0.5
   ) %>%
     layout(
-      title = "Distribution of Male-Female Prevalence Differences",
-      xaxis = list(title = "Difference in Prevalence (%)"),
+      title = "Histogram of Global prevalence by Sex",
       yaxis = list(title = "Number of Countries"),
-      shapes = list(
-        list(
-          type = "line",
-          x0 = 0,
-          x1 = 0,
-          y0 = 0,
-          y1 = 1,
-          yref = "paper",
-          line = list(
-            dash = "dash",
-            color = "red"
+      xaxis = list(title = "Prevalence (%)")
           )
-        )
-      )
-    )
-  
 })
 
 #t-test
@@ -513,7 +547,7 @@ t_test <- reactive({
     t_data$Female,
     paired = TRUE,
     alternative = "two.sided",
-    conf.level = 1-input$sig_level
+    conf.level = 0.95
   )
   
 })
@@ -550,7 +584,7 @@ output$tt_results <- renderUI({
 
 output$test_interpretation<-renderText({
   test<-t_test()
-  if(test$p.value<=input$sig_level){
+  if(test$p.value<=0.05){
     paste(
       "The test performed resulted in an average difference (Male-Female) of ",
       round(test$estimate,2),
@@ -559,10 +593,9 @@ output$test_interpretation<-renderText({
       "and confidence interval ",
       round(test$conf.int[1], 2), "to",
       round(test$conf.int[2], 2), ".",
-      "Based on the significance level of ",
-      input$sig_level,
+      "Based on the significance level of 0.05",
       ", we can conclude that there is sufficient evidence ",
-      "of a statistically significant difference in prevelence between sexes."
+      "of a statistically significant difference in prevalence between sexes."
     )
   } else {
     paste(
@@ -573,13 +606,126 @@ output$test_interpretation<-renderText({
       "and confidence interval ",
       round(test$conf.int[1], 2), "to",
       round(test$conf.int[2], 2), ".",
-      "Based on the significance level of ",
-      input$sig_level,
+      "Based on the significance level of 0.05",
       ", we can conclude that we do not have sufficient evidence ",
-      "of a statistically significant difference in prevelence between sexes"
+      "of a statistically significant difference in prevalence between sexes."
     )
   }
 })
+
+#user selected sample t-test
+
+
+#sampling n observations once button is selected
+sampled_data <- eventReactive(input$run_sample, {
+  
+  dat <- paired_data()
+  
+  validate(
+    need(input$sample_size >=2, "Entered sample size is too small, at least 2 pairs are needed."),
+    need(input$sample_size <= nrow(dat),
+         "Sample size exceeds available countries (192).")
+  )
+  
+  
+  list(
+    data= dat %>%
+      slice_sample(n = input$sample_size), #randomly sample n rows from all paired data
+    alpha= input$sig_level #storing user input significance level as alpha
+  )
+  
+})
+
+#running t-test
+
+t_sample_test <- reactive({
+  
+  t_data <- sampled_data()
+  
+  t.test(
+    t_data$data$Male,  #we used $ twice as data is stored in a list within the sampled_data() reactive element
+    t_data$data$Female,
+    paired = TRUE,
+    alternative = "two.sided",
+    conf.level = 1-t_data$alpha
+  )
+  
+})
+
+output$tt_sample_results <- renderUI({
+  
+  test <- t_sample_test()
+  t_data <- sampled_data()
+  
+  results <- data.frame(
+    Statistic = c(
+      "Number of Countries",
+      "Significance level",
+      "Mean Difference (Male - Female)",
+      "CI Lower",
+      "CI Upper",
+      "T-statistic",
+      "Degrees of Freedom",
+      "P-value"
+    ),
+    
+    Value = c(
+      test$parameter + 1,
+      t_data$alpha,
+      round(test$estimate, 2),
+      round(test$conf.int[1], 2),
+      round(test$conf.int[2], 2),
+      round(test$statistic, 2),
+      test$parameter,
+      format.pval(test$p.value, digits = 2)
+    )
+  )
+  
+  HTML(knitr::kable(results, format = "html", align = "c"))
+  
+})
+
+output$tt_sample_interpretation<-renderText({
+  
+  test<-t_sample_test()
+  t_data<- sampled_data()
+  
+  if(test$p.value<=t_data$alpha){
+    paste(
+      "The paired t-test performed on random sample n=",
+      test$parameter+1,
+      " countries resulted in an average difference (Male-Female) of ",
+      round(test$estimate,2),
+      "with a p-value of ",
+      format.pval(test$p.value, digits = 2),
+      "and confidence interval ",
+      round(test$conf.int[1], 2), "to",
+      round(test$conf.int[2], 2), ".",
+      "Based on the significance level of ",
+      t_data$alpha,
+      ", we can conclude that there is sufficient evidence ",
+      "of a statistically significant difference in prevalence between sexes."
+    )
+  } else {
+    paste(
+      "The paired t-test performed on random sample n=",
+      test$parameter+1,
+      " countries resulted in an average difference (Male-Female) of ",
+      round(test$estimate,2),
+      "with the p-value of ",
+      format.pval(test$p.value, digits = 2),
+      "and confidence interval ",
+      round(test$conf.int[1], 2), "to",
+      round(test$conf.int[2], 2), ".",
+      "Based on the significance level of ",
+      t_data$alpha,
+      ", we can conclude that we do not have sufficient evidence ",
+      "of a statistically significant difference in prevalence between sexes."
+    )
+  }
+})
+
+
 
 }
 
