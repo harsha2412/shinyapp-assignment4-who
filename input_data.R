@@ -51,3 +51,24 @@ map_indicators <- disease_data %>%
 
 print(map_indicators)
 
+# For the dimensional analysis (age, sex, employment, etc), we will still only
+# use the user provided indicator, and additionally ask to select the dimension
+# for comparison.
+
+#narrowing down the data-set to only the disease indicators in consideration
+#using the indicator abbreviation corresponding to the two disease prevalence
+#choices
+global_indicator_data<- disease_data |>
+  filter(indicator_abbr %in% c("hypertension_std_3079","diabetes_std_30"))
+
+#Pulling out choices for all the available dimensions that user can compare in hypertension data
+dim_choices<- global_indicator_data |> pull(dimension) |> unique()
+print(dim_choices)
+
+#The only dimension for the global data is sex
+
+#overall minimum/maximum prevalence across genders
+print(min(global_indicator_data$ci_lb))
+print(max(global_indicator_data$ci_ub))
+#A minimum of 0 and maximum of 75 will be used for axis scaling 
+
