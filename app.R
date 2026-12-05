@@ -108,7 +108,7 @@ ui <- navbarPage(
                    tabPanel("Plot of Prevalence- all countries",
                             h3("Prevalence Estimates by Sex"),
                             p("Comparing male and female prevalence estimates across countries ranked from highest to lowest average prevalence, with 95% confidence intervals."),
-                            plotlyOutput("prevalence_ci_plot"),
+                            plotlyOutput("prevalence_ci_plot", height = "700px"),
                             fluidRow(
                               column(6,
                               actionButton("prev_countries", "Previous 20")
@@ -125,7 +125,8 @@ ui <- navbarPage(
                    
                    tabPanel("Distribution of prevalence by sex",
                             h3("Histogram of all Male and Female prevalence (%)"),
-                            sliderInput("bins","Number of bins:",min=5,max=30,value=20),
+                            sliderInput("bins","Max number of bins:",min=5,max=30,value=20),
+                            helpText("This specifies the maximum number of bins allowed. The plotting software will automatically set bin boundaries to the lowest even number setting"),
                             plotlyOutput("difference_histogram"),
                             hr()
                    ),
@@ -454,35 +455,106 @@ output$prevalence_ci_plot <- renderPlotly({
       setting = factor(
         setting,
         levels = rev(selected_countries$setting)
+      ),
+      setting_num= as.numeric(setting),
+      
+      #seperate the two positions
+      y_pos= case_when(
+        subgroup== "Female" ~ setting_num +0.1,
+        subgroup== "Male" ~ setting_num -0.1
+      ),
+      
+      #add hover information
+      tooltip= paste0(
+        "Country: ", setting,
+        "<br>Sex: ", subgroup,
+        "<br>Prevalence: ", round(estimate, 2), "%",
+        "<br>95% CI: ", round(ci_lb, 2),
+        " - ", round(ci_ub, 2), "%"
       )
     )
   
-  plot_ly(
-    data = plot_data,
-    x = ~estimate,
-    y = ~setting,
-    color = ~subgroup,
-    type = "scatter",
-    mode = "markers",
-    error_x = list(
-      type = "data",
-      symmetric = FALSE,
-      array = plot_data$ci_ub - plot_data$estimate,
-      arrayminus = plot_data$estimate - plot_data$ci_lb,
-      visible = TRUE
-    )
-  ) %>%
-    layout(
+  p<- ggplot(plot_data,
+             aes(x=estimate,
+                 y=y_pos,
+                 color=subgroup,
+                 text= tooltip)
+  )+
+    geom_hline(
+      yintercept = seq(
+        0.5,
+        length(selected_countries$setting) + 0.5,
+        by = 1
+      ),
+      color = "gray85",
+      linewidth = 0.2
+    ) +
+    
+    #confidence intervals
+    geom_segment(
+      aes(
+        x=ci_lb,
+        xend=ci_ub,
+        y=y_pos,
+        yend=y_pos
+      ),
+      linewidth = 0.75
+    )+
+    
+    #prevalence estimates
+    geom_point(size=1.25)+
+    
+    #country labels
+    scale_y_continuous(
+      breaks= seq_along(rev(selected_countries$setting)),
+      labels= rev(selected_countries$setting)
+    )+
+    
+    # Sex colors
+    scale_color_manual(
+      values = c(
+        "Female" = "#65BFA5",
+        "Male" = "#8299C3"
+      )
+    ) +
+    
+    # Prevalence axis
+    scale_x_continuous(
+      limits = c(0, 75),
+      breaks = seq(0, 75, 5)
+    ) +
+    
+    labs(
       title = "Prevalence by Sex Across Countries",
-      xaxis = list(title = "Prevalence (%)",
-                   range = c(0, 75),
-                   fixedrange = TRUE),
-      yaxis = list(title = list(text="Country",standoff=25),
-                   categoryorder = "array",
-                   categoryarray = rev(selected_countries$setting))
+      x = "Prevalence (%)",
+      y = "Country",
+      color = "Sex"
+    ) +
+    
+    theme_minimal() +
+    
+    theme(
+      legend.position = "right",
+      axis.text.y = element_text(size = 10),
+      plot.title = element_text(hjust = 0.5),
+      
+      panel.grid.major.y = element_blank(),
+      panel.grid.minor.y = element_blank()
     )
-  
+  ggplotly(p, tooltip = "text") |> 
+    layout(
+      margin = list(l = 250),
+      yaxis = list(
+        automargin = FALSE,
+        title = list(
+          text = "Country",
+          standoff = 40
+        )
+      )
+    )
 })
+  
+
 
 output$country_range <- renderText({
   
@@ -527,18 +599,26 @@ output$difference_histogram <- renderPlotly({
     ) %>%
     drop_na(estimate) 
   
+  bin_size<- (max(plot_data$estimate)-min(plot_data$estimate))/input$bins
+  
   plot_ly(
     data = plot_data,
     x = ~estimate,
     color= ~subgroup,
     type = "histogram",
-    xbins = 20,
-    alpha= 0.5
+    xbins= list(
+      start=min(plot_data$estimate),
+      end=max(plot_data$estimate),
+      size=bin_size
+    ),
+    alpha= 0.6
   ) %>%
     layout(
       title = "Histogram of Global prevalence by Sex",
+      barmode="overlay",
       yaxis = list(title = "Number of Countries"),
-      xaxis = list(title = "Prevalence (%)")
+      xaxis = list(title = "Prevalence (%)",
+                   range=c(0,max(plot_data$estimate)))
           )
 })
 
