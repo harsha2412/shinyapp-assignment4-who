@@ -22,7 +22,7 @@ ui <- navbarPage(
                         "Select Disease:",
                         choices = map_indicators,
                         inline = TRUE),
-           style = "padding: 10px 25px; background-color: #f8f8f8; border-bottom: 1px solid #ddd;"
+           style = "padding: 10px 25px;"
     )
   ),
   # Map View 
