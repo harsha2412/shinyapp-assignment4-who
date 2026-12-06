@@ -125,8 +125,7 @@ ui <- navbarPage(
                    
                    tabPanel("Distribution of prevalence by sex",
                             h3("Histogram of all Male and Female prevalence (%)"),
-                            sliderInput("bins","Max number of bins:",min=5,max=30,value=20),
-                            helpText("This specifies the maximum number of bins allowed. The plotting software will automatically set bin boundaries to the lowest even number setting"),
+                            sliderInput("bins","Number of bins:",min=5,max=30,value=20),
                             plotlyOutput("difference_histogram"),
                             hr()
                    ),
