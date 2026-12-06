@@ -14,29 +14,31 @@ ui <- navbarPage(
   header = fluidRow(
     column(12,
            h2("Overview"),
-           p("This app explores global diabetes and hypertension prevalence data using the WHO Non Communicable Dataset on health inequality. Source: https://www.who.int/data/sets/health-inequality-monitor-dataset#ncd"),
+           p(HTML("This app explores global diabetes and hypertension prevalence data using the WHO Non Communicable Dataset on health inequality. Source: <a href='https://www.who.int/data/sets/health-inequality-monitor-dataset#ncd' target='_blank'>WHO NCD Health Inequality Monitor</a>")),
            p("Data covers 192 countries with demographic breakdowns by Sex, Place of residence, Education, and Employment."),
+           p("The disease prevalence data is age-standardized and includes adults aged 30+ years.",
+             "Hypertension data is from 2019 and diabetes data is from 2022."),
+           p("We also study risk factors such as Obesity, Alcohol use and Tobacco use for these two diseases.",
+             "The risk factor prevalence data is age-standardized but includes adults aged 15+ years.",
+             "Obesity and tobacco data are from 2024, and alcohol data is from 2020."),
+           p(HTML("<i><b> Note: The disease and risk factor data are from different years and are not for the exact same age ranges, which is a limitation of the cross-indicator analysis.</i></b>")),
+           h4("Global Prevalence Summary"),
+           tableOutput("global_prevalence_table"),
            hr(),
-           tags$div(style = "margin-top: 15px;"),
+           HTML("<div style='margin-top: 15px;'></div>"),
            radioButtons("disease_indicator",
                         "Select Disease:",
-                        choices = map_indicators,
+                        choices = map_indicator_choices,
                         inline = TRUE),
            style = "padding: 10px 25px;"
     )
   ),
   # Map View 
-  # To Dos: 
-  # 1. Add descriptions on prevalence
-  # 2. Add description for each classification method and commentary on which one is better and why is this important: done
-  # 3 Fix the size of the map: done
-  # 4. Move the table to the right and a sorted country list: done
   tabPanel("Map View",
            fluidRow(
              column(12,
                     h2("About the map"),
                     p("This map shows the heat map of the disease prevalence across 192 countries. The heat map can be generated with different classification strategies as shown below.")
-                
              )
            ),
            hr(),
@@ -62,37 +64,37 @@ ui <- navbarPage(
                width = 3
              ),
              mainPanel(
-               h4("Global Prevalence Summary"),
-               tableOutput("global_prevalence_table"),
-               hr(),
-               h4("Prevalence Heat Map across Countries"),
-               plotlyOutput("map_plot", height = "600px"),
-               tags$p(tags$em(
-                 "Hover for details, scroll to zoom"),
-                 style = "text-align:center; color:grey;"),
-               hr(),
-               h4("Top Countries by Prevalence"),
-               div(DT::dataTableOutput("top_countries_table"),
-                   style = "margin: 0 auto;"),
+               tabsetPanel(
+                 tabPanel("Heat Map",
+                          h4("Prevalence Heat Map across Countries"),
+                          plotlyOutput("map_plot", height = "600px"),
+                          p(HTML("<i style='text-align:center; color:grey;'>Hover for details, scroll to zoom</i>"))
+                 ),
+                 tabPanel("Top Countries by Prevalence",
+                          h4("Top Countries by Prevalence"),
+                          div(DT::dataTableOutput("top_countries_table"),
+                              style = "margin: 0 auto;")
+                 )
+               ),
                width = 9
              )
            )
   ),
   
   # Tab 2: Global Comparison
-    tabPanel("Global Analysis- Prevalence Difference by Sex",
-             useShinyjs(),
-             fluidRow(
-               column(12,
-                      h2("Paired T-test on Global data"),
-                      p("This tab runs a global comparative analysis for the", 
-                        "disease indicator selected (Diabetes or Hypertension",
-                        "prevalence) by sex (Male or Female)."),
-                      p("The data was sourced from NCD-RisC and covers 192",
-                        "countries. The hypertension prevalence was collected",
-                        "for the year 2019, and the diabetes prevalence was",
-                        "collected for the year 2022."),
-                      p("This is an exploratory analysis with the aim of",
+  tabPanel("Global Analysis- Prevalence Difference by Sex",
+           useShinyjs(),
+           fluidRow(
+             column(12,
+                    h2("Paired T-test on Global data"),
+                    p("This tab runs a global comparative analysis for the", 
+                      "disease indicator selected (Diabetes or Hypertension",
+                      "prevalence) by sex (Male or Female)."),
+                    p("The data was sourced from NCD-RisC and covers 192",
+                      "countries. The hypertension prevalence was collected",
+                      "for the year 2019, and the diabetes prevalence was",
+                      "collected for the year 2022."),
+                    p("This is an exploratory analysis with the aim of",
                       "assessing demographic differences in disease prevalence",
                       "on a global scale. In this analysis, each country will",
                       "serve as it's own 'pair' and all countries are weighted",
@@ -100,112 +102,143 @@ ui <- navbarPage(
                       "The sample sizes for each country were not available,",
                       "but a future analysis with countries weighted by",
                       "population size will be considered for other disease indicators."
+                    ),
+                    hr()
+             )
+           ),
+           tabsetPanel(
+             tabPanel("Plot of Prevalence- all countries",
+                      h3("Prevalence Estimates by Sex"),
+                      p("Comparing male and female prevalence estimates across countries ranked from highest to lowest average prevalence, with 95% confidence intervals."),
+                      plotlyOutput("prevalence_ci_plot", height = "700px"),
+                      fluidRow(
+                        column(6,
+                               actionButton("prev_countries", "Previous 20")
                         ),
-                      hr(),
-               )
-             ),
-             tabsetPanel(
-                   tabPanel("Plot of Prevalence- all countries",
-                            h3("Prevalence Estimates by Sex"),
-                            p("Comparing male and female prevalence estimates across countries ranked from highest to lowest average prevalence, with 95% confidence intervals."),
-                            plotlyOutput("prevalence_ci_plot", height = "700px"),
-                            fluidRow(
-                              column(6,
-                              actionButton("prev_countries", "Previous 20")
-                                    ),
-                              column(6,
-                              actionButton("next_countries", "Next 20"),
-                              style = "text-align: right;"
-                                    )
-                              ),
-                            div(style="text-align:center;",textOutput("country_range")),
-                            hr()
-                            #add download button
-                   ),
-                   
-                   tabPanel("Distribution of prevalence by sex",
-                            h3("Histogram of all Male and Female prevalence (%)"),
-                            sliderInput("bins","Number of bins:",min=5,max=30,value=20),
-                            plotlyOutput("difference_histogram"),
-                            hr()
-                   ),
-                   
-                   tabPanel("Paired t-test: Global",
-                            h3("Paired t-test: Global"),
-                            
-                            p("The following t-test was conducted using all 192 countries, where each country contributes one paired observation (male and female prevalence). Each country was weighted equally and the significance level was set to 0.05"),
-                            fluidRow(
-                              column(6,
-                                     p(" "),
-                                     h4("Paired T-Test Results"),
-                                     htmlOutput("tt_results")
-                              ),
-                              column(6,
-                                     p(" "),
-                                     h4("Test Interpretation"),
-                                     textOutput("test_interpretation")
-                              )
-                            ),
-                            
-                            
-                            hr()
-                            ),
-                   
-                   tabPanel("Paired t-test: Random sample",
-                            h3("Paired t-test for Random Sample"),
-                            p("Conduct a paired t-test using a random sample of n countries (taken from the total 192 countries) and significance level α"),
-                            
-                            fluidRow(
-                              column(4,
-                                     numericInput("sample_size",
-                                                  "Select Sample Size (n):",
-                                                  value = 30,
-                                                  min = 2,
-                                                  max = 192,
-                                                  step = 1
-                                     ),
-                                     
-                                     numericInput("sig_level",
-                                                  "Significance Level (α) (0.001 to 0.20)",
-                                                  value=0.05,
-                                                  min=0.001,
-                                                  max=0.20,
-                                                  step=0.01
-                                     ),
-                                     
-                                     actionButton(
-                                       "run_sample",
-                                       "Draw Random Sample and Run T-Test",
-                                       icon = icon("shuffle")
-                                     )
-                              ),
-                              column(8,
-                                     h4("Paired T-Test Results"),
-                                     
-                                     htmlOutput("tt_sample_results"),
-                                     
-                                     hr(),
-                                     
-                                     h4("Test Interpretation"),
-                                     
-                                     textOutput("tt_sample_interpretation"),
-                                     
-                                     hr(),
-                                     
-                                     disabled(downloadButton("download_sample_data","Download CSV of sample data")),
-                                     
-                                     hr()
-                              )
-                            )
+                        column(6,
+                               actionButton("next_countries", "Next 20"),
+                               style = "text-align: right;"
                         )
-                   )
-        )
-           
- 
+                      ),
+                      div(style="text-align:center;",textOutput("country_range")),
+                      hr()
+                      #add download button
+             ),
+             
+             tabPanel("Distribution of prevalence by sex",
+                      h3("Histogram of all Male and Female prevalence (%)"),
+                      sliderInput("bins","Number of bins:",min=5,max=30,value=20),
+                      plotlyOutput("difference_histogram"),
+                      hr()
+             ),
+             
+             tabPanel("Paired t-test: Global",
+                      h3("Paired t-test: Global"),
+                      
+                      p("The following t-test was conducted using all 192 countries, where each country contributes one paired observation (male and female prevalence). Each country was weighted equally and the significance level was set to 0.05"),
+                      fluidRow(
+                        column(6,
+                               p(" "),
+                               h4("Paired T-Test Results"),
+                               htmlOutput("tt_results")
+                        ),
+                        column(6,
+                               p(" "),
+                               h4("Test Interpretation"),
+                               textOutput("test_interpretation")
+                        )
+                      ),
+                      
+                      
+                      hr()
+             ),
+             
+             tabPanel("Paired t-test: Random sample",
+                      h3("Paired t-test for Random Sample"),
+                      p("Conduct a paired t-test using a random sample of n countries (taken from the total 192 countries) and significance level α"),
+                      
+                      fluidRow(
+                        column(4,
+                               numericInput("sample_size",
+                                            "Select Sample Size (n):",
+                                            value = 30,
+                                            min = 2,
+                                            max = 192,
+                                            step = 1
+                               ),
+                               
+                               numericInput("sig_level",
+                                            "Significance Level (α) (0.001 to 0.20)",
+                                            value=0.05,
+                                            min=0.001,
+                                            max=0.20,
+                                            step=0.01
+                               ),
+                               
+                               actionButton(
+                                 "run_sample",
+                                 "Draw Random Sample and Run T-Test",
+                                 icon = icon("shuffle")
+                               )
+                        ),
+                        column(8,
+                               h4("Paired T-Test Results"),
+                               
+                               htmlOutput("tt_sample_results"),
+                               
+                               hr(),
+                               
+                               h4("Test Interpretation"),
+                               
+                               textOutput("tt_sample_interpretation"),
+                               
+                               hr(),
+                               
+                               disabled(downloadButton("download_sample_data","Download CSV of sample data")),
+                               
+                               hr()
+                        )
+                      )
+             )
+           )
+  ),
+  
   # Tab 3: Within-Country Z-Test
- 
-  # Tab 4: some other visualization since longitudinal data is not available for hypertension/diabetes
-
+  
+  # Tab 4: Risk Factor Correlation Analysis
+  tabPanel("Risk Factor Analysis",
+           sidebarLayout(
+             sidebarPanel(width = 3,
+                          h4("Risk Factor Correlation"),
+                          p("This tab explores the relationship between known NCD risk factors such as obesity, alcohol use and tobacco use and the  disease prevalence for diabetes and hypertension across countries. Select a risk factor below to view the correlation results."),
+                          p("Each point on the scatter plot represents one country. The x-axis shows the risk factor prevalence and the y-axis shows the disease prevalence, both using age-standardized country-level estimates."),
+                          p(HTML("<i><b>Note: The risk factor prevalence in the dataset is for ages 15+, while the disease prevalence is for ages 30+ years. Additionally the prevalence data for risk factors and diseases was collected across different years therefore the data is not perfectly aligned but these plots and tests still highlight some correlation between the risk and the disease indicator.</b></i>")),
+                          hr(),
+                          selectInput("risk_factor",
+                                      "Select Risk Factor:",
+                                      choices = risk_factor_choices)
+             ),
+             mainPanel(width = 9,
+                       fluidRow(
+                         column(7,
+                                plotlyOutput("risk_scatter_plot", height = "500px")
+                         ),
+                         column(5, style = "padding-top: 80px;",
+                                h4("Correlation Results"),
+                                htmlOutput("correlation_results")
+                         )
+                       ),
+                       hr(),
+                       fluidRow(
+                         column(12,
+                                h4("Interpretation"),
+                                htmlOutput("correlation_interpretation")
+                         )
+                       )
+             )
+           )
+  )
+  
 )
 
 
@@ -231,9 +264,9 @@ server <- function(input, output, session) {
   # Tab 2 dropdowns or other elements 
   
   # Tab 3 dropdowns or other elements 
- 
   
-
+  
+  
   
   # ---- Tab 1: Map ----
   map_reactive <- reactive({
@@ -258,12 +291,12 @@ server <- function(input, output, session) {
     # na.omit/ na.rm are not needed for this dataset, added as a precaution here. 
     if (method == "Equal Interval") {
       breaks <- as.numeric(seq(min(values, na.rm = TRUE),
-                  max(values, na.rm = TRUE),
-                  length.out = 6))
+                               max(values, na.rm = TRUE),
+                               length.out = 6))
     } else if (method == "Quantile") {
       breaks <- as.numeric(quantile(values,
-                       probs = seq(0, 1, 0.2),
-                       na.rm = TRUE))
+                                    probs = seq(0, 1, 0.2),
+                                    na.rm = TRUE))
     } else {
       breaks <- as.numeric(classInt::classIntervals(
         na.omit(values), n = 5, style = "jenks")$brks) 
@@ -305,9 +338,9 @@ server <- function(input, output, session) {
       mutate(`Prevalence (%)` = round(
         `Prevalence (%)`, 1))
   }, options = list(pageLength = 192, dom = 't',
-     scrollY = "400px", scrollCollapse = TRUE),
-     rownames = FALSE)
-
+                    scrollY = "400px", scrollCollapse = TRUE),
+  rownames = FALSE)
+  
   output$map_plot <- renderPlotly({
     md <- map_reactive()
     # Create discrete color palette for 5 classes
@@ -339,7 +372,7 @@ server <- function(input, output, session) {
       colorscale[[length(colorscale) + 1]] <-
         list(high, colors[i])
     }
-
+    
     plot_geo(md) %>%
       add_trace(
         locations = ~iso3,
@@ -361,8 +394,8 @@ server <- function(input, output, session) {
           xanchor = "left"
         )
       ) %>%
-      layout(
-        title = FALSE,
+      layout(  #formatting for the map
+        title = "Heatmap for disease prevalence globally",
         margin = list(l = 0, r = 0, t = 40, b = 0),
         height = 500,
         geo = list(
@@ -375,457 +408,569 @@ server <- function(input, output, session) {
           lataxis = list(range = c(-60, 85)),
           lonaxis = list(range = c(-180, 180))
         )      
-        )
+      )
   })
   
-
-
-# ---- Tab 2: Global paired t-test ----
-
-#creating reactive function to keep track of the page
-
-current_page <- reactiveVal(1)
-
-observeEvent(input$next_countries, {
-  current_page(min(
-    current_page() + 1,
-    ceiling(nrow(country_ranking()) / 20)
-  ))
-})
-
-observeEvent(input$prev_countries, {
-  current_page(max(current_page() - 1, 1))
-})
-
-#creating a ranking variable for the country
-
-country_ranking <- reactive({
   
-  global_indicator_data %>%
-    filter(
-      indicator_name == input$disease_indicator
-    ) %>%
-    group_by(setting) %>%
-    filter(
-      n_distinct(subgroup) == 2,
-      all(!is.na(estimate))
-    ) %>%
-    summarise(
-      avg_prevalence = mean(estimate),
-      .groups = "drop"
-    ) %>%
-    arrange(desc(avg_prevalence)) %>%
-    mutate(rank = row_number())
   
-})
-
-#resetting page when indicator is changed
-observeEvent(
-  list(input$disease_indicator),
-  {
-    current_page(1)
-  }
-)
-
-#constructing prevalence plot
-output$prevalence_ci_plot <- renderPlotly({
+  # ---- Tab 2: Global paired t-test ----
   
-  ranking <- country_ranking()
+  #creating reactive function to keep track of the page
   
-  req(nrow(ranking) > 0)
+  current_page <- reactiveVal(1)
   
-  # Determine which countries to display
-  start <- (current_page() - 1) * 20 + 1
-  end <- min(current_page() * 20, nrow(ranking))
+  observeEvent(input$next_countries, {
+    current_page(min(
+      current_page() + 1,
+      ceiling(nrow(country_ranking()) / 20)
+    ))
+  })
   
-  selected_countries <- ranking %>%
-    slice(start:end)
+  observeEvent(input$prev_countries, {
+    current_page(max(current_page() - 1, 1))
+  })
   
-  # Filter original data
-  plot_data <- global_indicator_data %>%
-    filter(
-      indicator_name == input$disease_indicator,
-      setting %in% selected_countries$setting
-    ) %>%
-    drop_na(estimate, ci_lb, ci_ub) %>%  #not necessary for this data but just in case
-    mutate(
-      setting = factor(
-        setting,
-        levels = rev(selected_countries$setting)
-      ),
-      setting_num= as.numeric(setting),
-      
-      #seperate the two positions
-      y_pos= case_when(
-        subgroup== "Female" ~ setting_num +0.1,
-        subgroup== "Male" ~ setting_num -0.1
-      ),
-      
-      #add hover information
-      tooltip= paste0(
-        "Country: ", setting,
-        "<br>Sex: ", subgroup,
-        "<br>Prevalence: ", round(estimate, 2), "%",
-        "<br>95% CI: ", round(ci_lb, 2),
-        " - ", round(ci_ub, 2), "%"
-      )
-    )
+  #creating a ranking variable for the country
   
-  p<- ggplot(plot_data,
-             aes(x=estimate,
-                 y=y_pos,
-                 color=subgroup,
-                 text= tooltip)
-  )+
-    geom_hline(
-      yintercept = seq(
-        0.5,
-        length(selected_countries$setting) + 0.5,
-        by = 1
-      ),
-      color = "gray85",
-      linewidth = 0.2
-    ) +
+  country_ranking <- reactive({
     
-    #confidence intervals
-    geom_segment(
-      aes(
-        x=ci_lb,
-        xend=ci_ub,
-        y=y_pos,
-        yend=y_pos
-      ),
-      linewidth = 0.75
-    )+
+    global_indicator_data %>%
+      filter(
+        indicator_name == input$disease_indicator
+      ) %>%
+      group_by(setting) %>%
+      filter(
+        n_distinct(subgroup) == 2,
+        all(!is.na(estimate))
+      ) %>%
+      summarise(
+        avg_prevalence = mean(estimate),
+        .groups = "drop"
+      ) %>%
+      arrange(desc(avg_prevalence)) %>%
+      mutate(rank = row_number())
     
-    #prevalence estimates
-    geom_point(size=1.25)+
+  })
+  
+  #resetting page when indicator is changed
+  observeEvent(
+    list(input$disease_indicator),
+    {
+      current_page(1)
+    }
+  )
+  
+  #constructing prevalence plot
+  output$prevalence_ci_plot <- renderPlotly({
     
-    #country labels
-    scale_y_continuous(
-      breaks= seq_along(rev(selected_countries$setting)),
-      labels= rev(selected_countries$setting)
-    )+
+    ranking <- country_ranking()
     
-    # Sex colors
-    scale_color_manual(
-      values = c(
-        "Female" = "#65BFA5",
-        "Male" = "#8299C3"
-      )
-    ) +
+    req(nrow(ranking) > 0)
     
-    # Prevalence axis
-    scale_x_continuous(
-      limits = c(0, 75),
-      breaks = seq(0, 75, 5)
-    ) +
+    # Determine which countries to display
+    start <- (current_page() - 1) * 20 + 1
+    end <- min(current_page() * 20, nrow(ranking))
     
-    labs(
-      title = "Prevalence by Sex Across Countries",
-      x = "Prevalence (%)",
-      y = "Country",
-      color = "Sex"
-    ) +
+    selected_countries <- ranking %>%
+      slice(start:end)
     
-    theme_minimal() +
-    
-    theme(
-      legend.position = "right",
-      axis.text.y = element_text(size = 10),
-      plot.title = element_text(hjust = 0.5),
-      
-      panel.grid.major.y = element_blank(),
-      panel.grid.minor.y = element_blank()
-    )
-  ggplotly(p, tooltip = "text") |> 
-    layout(
-      margin = list(l = 250),
-      yaxis = list(
-        automargin = FALSE,
-        title = list(
-          text = "Country",
-          standoff = 40
+    # Filter original data
+    plot_data <- global_indicator_data %>%
+      filter(
+        indicator_name == input$disease_indicator,
+        setting %in% selected_countries$setting
+      ) %>%
+      drop_na(estimate, ci_lb, ci_ub) %>%  #not necessary for this data but just in case
+      mutate(
+        setting = factor(
+          setting,
+          levels = rev(selected_countries$setting)
+        ),
+        setting_num= as.numeric(setting),
+        
+        #seperate the two positions
+        y_pos= case_when(
+          subgroup== "Female" ~ setting_num +0.1,
+          subgroup== "Male" ~ setting_num -0.1
+        ),
+        
+        #add hover information
+        tooltip= paste0(
+          "Country: ", setting,
+          "<br>Sex: ", subgroup,
+          "<br>Prevalence: ", round(estimate, 2), "%",
+          "<br>95% CI: ", round(ci_lb, 2),
+          " - ", round(ci_ub, 2), "%"
         )
       )
-    )
-})
-  
-
-
-output$country_range <- renderText({
-  
-  ranking <- country_ranking()
-  
-  req(nrow(ranking) > 0)
-  
-  start <- (current_page() - 1) * 20 + 1
-  end <- min(current_page() * 20, nrow(ranking))
-  
-  paste(
-    "Showing countries",
-    start, "-", end,
-    "of", nrow(ranking)
-  )
-  
-})
-
-#t-test for paired data
-paired_data <- reactive({
-  
-  global_indicator_data %>%
-    filter(
-      indicator_name == input$disease_indicator
-    ) %>%
-    select(indicator_name, setting, subgroup, estimate) %>%
-    pivot_wider(            #one row per country having both male and female estimates
-      names_from = subgroup,
-      values_from = estimate
-    ) %>%
-    drop_na(Male, Female) %>%
-    mutate(difference = Male - Female)    #adding variable for difference in estimate
-  
-})
-
-#plotting histogram of distribution of differences using Plotly for consistency
-output$difference_histogram <- renderPlotly({
-  
-  plot_data <- global_indicator_data %>%
-    filter(
-      indicator_name == input$disease_indicator
-    ) %>%
-    drop_na(estimate) 
-  
-  bin_size<- (max(plot_data$estimate)-min(plot_data$estimate))/input$bins
-  
-  plot_ly(
-    data = plot_data,
-    x = ~estimate,
-    color= ~subgroup,
-    type = "histogram",
-    xbins= list(
-      start=min(plot_data$estimate),
-      end=max(plot_data$estimate),
-      size=bin_size
-    ),
-    alpha= 0.6
-  ) %>%
-    layout(
-      title = "Histogram of Global prevalence by Sex",
-      barmode="overlay",
-      yaxis = list(title = "Number of Countries"),
-      xaxis = list(title = "Prevalence (%)",
-                   range=c(0,max(plot_data$estimate)))
+    
+    p<- ggplot(plot_data,
+               aes(x=estimate,
+                   y=y_pos,
+                   color=subgroup,
+                   text= tooltip)
+    )+
+      geom_hline(
+        yintercept = seq(
+          0.5,
+          length(selected_countries$setting) + 0.5,
+          by = 1
+        ),
+        color = "gray85",
+        linewidth = 0.2
+      ) +
+      
+      #confidence intervals
+      geom_segment(
+        aes(
+          x=ci_lb,
+          xend=ci_ub,
+          y=y_pos,
+          yend=y_pos
+        ),
+        linewidth = 0.75
+      )+
+      
+      #prevalence estimates
+      geom_point(size=1.25)+
+      
+      #country labels
+      scale_y_continuous(
+        breaks= seq_along(rev(selected_countries$setting)),
+        labels= rev(selected_countries$setting)
+      )+
+      
+      # Sex colors
+      scale_color_manual(
+        values = c(
+          "Female" = "#65BFA5",
+          "Male" = "#8299C3"
+        )
+      ) +
+      
+      # Prevalence axis
+      scale_x_continuous(
+        limits = c(0, 75),
+        breaks = seq(0, 75, 5)
+      ) +
+      
+      labs(
+        title = "Prevalence by Sex Across Countries",
+        x = "Prevalence (%)",
+        y = "Country",
+        color = "Sex"
+      ) +
+      
+      theme_minimal() +
+      
+      theme(
+        legend.position = "right",
+        axis.text.y = element_text(size = 10),
+        plot.title = element_text(hjust = 0.5),
+        
+        panel.grid.major.y = element_blank(),
+        panel.grid.minor.y = element_blank()
+      )
+    ggplotly(p, tooltip = "text") |> 
+      layout(
+        margin = list(l = 250),
+        yaxis = list(
+          automargin = FALSE,
+          title = list(
+            text = "Country",
+            standoff = 40
           )
-})
-
-#t-test
-t_test <- reactive({
+        )
+      )
+  })
   
-  t_data <- paired_data()
   
-  req(nrow(t_data) >= 2)
   
-  t.test(
-    t_data$Male,
-    t_data$Female,
-    paired = TRUE,
-    alternative = "two.sided",
-    conf.level = 0.95
-  )
-  
-})
-
-output$tt_results <- renderUI({
-  
-  test <- t_test()
-  
-  results <- data.frame(
-    Statistic = c(
-      "Number of Countries",
-      "Mean Difference (Male - Female)",
-      "CI Lower",
-      "CI Upper",
-      "T-statistic",
-      "Degrees of Freedom",
-      "P-value"
-    ),
+  output$country_range <- renderText({
     
-    Value = c(
-      test$parameter + 1,
-      round(test$estimate, 2),
-      round(test$conf.int[1], 2),
-      round(test$conf.int[2], 2),
-      round(test$statistic, 2),
-      test$parameter,
-      format.pval(test$p.value, digits = 2)
-    )
-  )
-  
-  HTML(knitr::kable(results, format = "html", align = "c"))
-  
-})
-
-output$test_interpretation<-renderText({
-  test<-t_test()
-  if(test$p.value<=0.05){
-    paste(
-      "The test performed resulted in an average difference (Male-Female) of ",
-      round(test$estimate,2),
-      "with a p-value of ",
-      format.pval(test$p.value, digits = 2),
-      "and confidence interval ",
-      round(test$conf.int[1], 2), "to",
-      round(test$conf.int[2], 2), ".",
-      "Based on the significance level of 0.05",
-      ", we can conclude that there is sufficient evidence ",
-      "of a statistically significant difference in prevalence between sexes."
-    )
-  } else {
-    paste(
-      "The test performed resulted in an average difference (Male-Female) of ",
-      round(test$estimate,2),
-      "with the p-value of ",
-      format.pval(test$p.value, digits = 2),
-      "and confidence interval ",
-      round(test$conf.int[1], 2), "to",
-      round(test$conf.int[2], 2), ".",
-      "Based on the significance level of 0.05",
-      ", we can conclude that we do not have sufficient evidence ",
-      "of a statistically significant difference in prevalence between sexes."
-    )
-  }
-})
-
-#user selected sample t-test
-
-
-#sampling n observations once button is selected
-sampled_data <- eventReactive(input$run_sample, {
-  
-  dat <- paired_data()
-  
-  validate(
-    need(input$sample_size >=2, "Entered sample size is too small, at least 2 pairs are needed."),
-    need(input$sample_size <= nrow(dat),
-         "Sample size exceeds available countries (192).")
-  )
-  
-  
-  list(
-    data= dat %>%
-      slice_sample(n = input$sample_size), #randomly sample n rows from all paired data
-    alpha= input$sig_level #storing user input significance level as alpha
-  )
-  
-})
-
-#running t-test
-
-t_sample_test <- reactive({
-  
-  t_data <- sampled_data()
-  
-  t.test(
-    t_data$data$Male,  #we used $ twice as data is stored in a list within the sampled_data() reactive element
-    t_data$data$Female,
-    paired = TRUE,
-    alternative = "two.sided",
-    conf.level = 1-t_data$alpha
-  )
-  
-})
-
-output$tt_sample_results <- renderUI({
-  
-  test <- t_sample_test()
-  t_data <- sampled_data()
-  
-  results <- data.frame(
-    Statistic = c(
-      "Number of Countries",
-      "Significance level",
-      "Mean Difference (Male - Female)",
-      "CI Lower",
-      "CI Upper",
-      "T-statistic",
-      "Degrees of Freedom",
-      "P-value"
-    ),
+    ranking <- country_ranking()
     
-    Value = c(
-      test$parameter + 1,
-      t_data$alpha,
-      round(test$estimate, 2),
-      round(test$conf.int[1], 2),
-      round(test$conf.int[2], 2),
-      round(test$statistic, 2),
-      test$parameter,
-      format.pval(test$p.value, digits = 2)
+    req(nrow(ranking) > 0)
+    
+    start <- (current_page() - 1) * 20 + 1
+    end <- min(current_page() * 20, nrow(ranking))
+    
+    paste(
+      "Showing countries",
+      start, "-", end,
+      "of", nrow(ranking)
     )
+    
+  })
+  
+  #t-test for paired data
+  paired_data <- reactive({
+    
+    global_indicator_data %>%
+      filter(
+        indicator_name == input$disease_indicator
+      ) %>%
+      select(indicator_name, setting, subgroup, estimate) %>%
+      pivot_wider(            #one row per country having both male and female estimates
+        names_from = subgroup,
+        values_from = estimate
+      ) %>%
+      drop_na(Male, Female) %>%
+      mutate(difference = Male - Female)    #adding variable for difference in estimate
+    
+  })
+  
+  #plotting histogram of distribution of differences using Plotly for consistency
+  output$difference_histogram <- renderPlotly({
+    
+    plot_data <- global_indicator_data %>%
+      filter(
+        indicator_name == input$disease_indicator
+      ) %>%
+      drop_na(estimate) 
+    
+    bin_size<- (max(plot_data$estimate)-min(plot_data$estimate))/input$bins
+    
+    plot_ly(
+      data = plot_data,
+      x = ~estimate,
+      color= ~subgroup,
+      type = "histogram",
+      xbins= list(
+        start=min(plot_data$estimate),
+        end=max(plot_data$estimate),
+        size=bin_size
+      ),
+      alpha= 0.6
+    ) %>%
+      layout(
+        title = "Histogram of Global prevalence by Sex",
+        barmode="overlay",
+        yaxis = list(title = "Number of Countries"),
+        xaxis = list(title = "Prevalence (%)",
+                     range=c(0,max(plot_data$estimate)))
+      )
+  })
+  
+  #t-test
+  t_test <- reactive({
+    
+    t_data <- paired_data()
+    
+    req(nrow(t_data) >= 2)
+    
+    t.test(
+      t_data$Male,
+      t_data$Female,
+      paired = TRUE,
+      alternative = "two.sided",
+      conf.level = 0.95
+    )
+    
+  })
+  
+  output$tt_results <- renderUI({
+    
+    test <- t_test()
+    
+    results <- data.frame(
+      Statistic = c(
+        "Number of Countries",
+        "Mean Difference (Male - Female)",
+        "CI Lower",
+        "CI Upper",
+        "T-statistic",
+        "Degrees of Freedom",
+        "P-value"
+      ),
+      
+      Value = c(
+        test$parameter + 1,
+        round(test$estimate, 2),
+        round(test$conf.int[1], 2),
+        round(test$conf.int[2], 2),
+        round(test$statistic, 2),
+        test$parameter,
+        format.pval(test$p.value, digits = 2)
+      )
+    )
+    
+    HTML(knitr::kable(results, format = "html", align = "c"))
+    
+  })
+  
+  output$test_interpretation<-renderText({
+    test<-t_test()
+    if(test$p.value<=0.05){
+      paste(
+        "The test performed resulted in an average difference (Male-Female) of ",
+        round(test$estimate,2),
+        "with a p-value of ",
+        format.pval(test$p.value, digits = 2),
+        "and confidence interval ",
+        round(test$conf.int[1], 2), "to",
+        round(test$conf.int[2], 2), ".",
+        "Based on the significance level of 0.05",
+        ", we can conclude that there is sufficient evidence ",
+        "of a statistically significant difference in prevalence between sexes."
+      )
+    } else {
+      paste(
+        "The test performed resulted in an average difference (Male-Female) of ",
+        round(test$estimate,2),
+        "with the p-value of ",
+        format.pval(test$p.value, digits = 2),
+        "and confidence interval ",
+        round(test$conf.int[1], 2), "to",
+        round(test$conf.int[2], 2), ".",
+        "Based on the significance level of 0.05",
+        ", we can conclude that we do not have sufficient evidence ",
+        "of a statistically significant difference in prevalence between sexes."
+      )
+    }
+  })
+  
+  #user selected sample t-test
+  
+  
+  #sampling n observations once button is selected
+  sampled_data <- eventReactive(input$run_sample, {
+    
+    dat <- paired_data()
+    
+    validate(
+      need(input$sample_size >=2, "Entered sample size is too small, at least 2 pairs are needed."),
+      need(input$sample_size <= nrow(dat),
+           "Sample size exceeds available countries (192).")
+    )
+    
+    
+    list(
+      data= dat %>%
+        slice_sample(n = input$sample_size), #randomly sample n rows from all paired data
+      alpha= input$sig_level #storing user input significance level as alpha
+    )
+    
+  })
+  
+  #running t-test
+  
+  t_sample_test <- reactive({
+    
+    t_data <- sampled_data()
+    
+    t.test(
+      t_data$data$Male,  #we used $ twice as data is stored in a list within the sampled_data() reactive element
+      t_data$data$Female,
+      paired = TRUE,
+      alternative = "two.sided",
+      conf.level = 1-t_data$alpha
+    )
+    
+  })
+  
+  output$tt_sample_results <- renderUI({
+    
+    test <- t_sample_test()
+    t_data <- sampled_data()
+    
+    results <- data.frame(
+      Statistic = c(
+        "Number of Countries",
+        "Significance level",
+        "Mean Difference (Male - Female)",
+        "CI Lower",
+        "CI Upper",
+        "T-statistic",
+        "Degrees of Freedom",
+        "P-value"
+      ),
+      
+      Value = c(
+        test$parameter + 1,
+        t_data$alpha,
+        round(test$estimate, 2),
+        round(test$conf.int[1], 2),
+        round(test$conf.int[2], 2),
+        round(test$statistic, 2),
+        test$parameter,
+        format.pval(test$p.value, digits = 2)
+      )
+    )
+    
+    HTML(knitr::kable(results, format = "html", align = "c"))
+    
+  })
+  
+  output$tt_sample_interpretation<-renderText({
+    
+    test<-t_sample_test()
+    t_data<- sampled_data()
+    
+    if(test$p.value<=t_data$alpha){
+      paste(
+        "The paired t-test performed on random sample n=",
+        test$parameter+1,
+        " countries resulted in an average difference (Male-Female) of ",
+        round(test$estimate,2),
+        "with a p-value of ",
+        format.pval(test$p.value, digits = 2),
+        "and confidence interval ",
+        round(test$conf.int[1], 2), "to",
+        round(test$conf.int[2], 2), ".",
+        "Based on the significance level of ",
+        t_data$alpha,
+        ", we can conclude that there is sufficient evidence ",
+        "of a statistically significant difference in prevalence between sexes."
+      )
+    } else {
+      paste(
+        "The paired t-test performed on random sample n=",
+        test$parameter+1,
+        " countries resulted in an average difference (Male-Female) of ",
+        round(test$estimate,2),
+        "with the p-value of ",
+        format.pval(test$p.value, digits = 2),
+        "and confidence interval ",
+        round(test$conf.int[1], 2), "to",
+        round(test$conf.int[2], 2), ".",
+        "Based on the significance level of ",
+        t_data$alpha,
+        ", we can conclude that we do not have sufficient evidence ",
+        "of a statistically significant difference in prevalence between sexes."
+      )
+    }
+  })
+  
+  observe({
+    if (isTruthy(sampled_data())){
+      enable("download_sample_data")
+    } else {
+      disable("download_sample_data")
+    }
+  })
+  
+  output$download_sample_data<-downloadHandler(
+    filename=function(){
+      paste0("data-sampled.csv")
+    },
+    content=function(file){
+      req(sampled_data())    #keeping as safeguard
+      write.csv(sampled_data(),file,row.names=FALSE)
+    }
   )
   
-  HTML(knitr::kable(results, format = "html", align = "c"))
+  # ---- Tab 4: Risk Factor Correlation ----
   
-})
-
-output$tt_sample_interpretation<-renderText({
+  scatter_data <- reactive({
+    req(input$disease_indicator, input$risk_factor)
+    
+    disease <- disease_data %>%
+      filter(indicator_name == input$disease_indicator) %>%
+      select(setting, setting_average) %>%
+      distinct() %>%
+      rename(disease_prev = setting_average)
+    
+    risk <- risk_factor_data %>%
+      filter(indicator_name == input$risk_factor) %>%
+      rename(risk_prev = setting_average)
+    
+    inner_join(disease, risk, by = "setting")
+  })
   
-  test<-t_sample_test()
-  t_data<- sampled_data()
+  output$risk_scatter_plot <- renderPlotly({
+    dat <- scatter_data()
+    req(nrow(dat) > 0)
+    
+    risk_label <- names(risk_factor_choices)[risk_factor_choices == input$risk_factor]
+    disease_label <- disease_labels[input$disease_indicator]
+    
+    p <- ggplot(dat, aes(x = risk_prev, y = disease_prev,
+                         text = paste0("Country: ", setting,
+                                       "<br>", risk_label, ": ", round(risk_prev, 1), "%",
+                                       "<br>", disease_label, ": ", round(disease_prev, 1), "%"))) +
+      geom_point(color = "#65BFA5") +
+      geom_smooth(method = "lm", color = "#8299C3") +
+      labs(x = paste0(risk_label, " Prevalence (%)"),
+           y = paste0(disease_label, " Prevalence (%)"),
+           title = paste0(risk_label, " vs ", disease_label, " Prevalence")) +
+      theme_minimal()
+    
+    ggplotly(p, tooltip = "text")
+  })
   
-  if(test$p.value<=t_data$alpha){
-    paste(
-      "The paired t-test performed on random sample n=",
-      test$parameter+1,
-      " countries resulted in an average difference (Male-Female) of ",
-      round(test$estimate,2),
-      "with a p-value of ",
-      format.pval(test$p.value, digits = 2),
-      "and confidence interval ",
-      round(test$conf.int[1], 2), "to",
-      round(test$conf.int[2], 2), ".",
-      "Based on the significance level of ",
-      t_data$alpha,
-      ", we can conclude that there is sufficient evidence ",
-      "of a statistically significant difference in prevalence between sexes."
+  # computing both Spearman's and Pearson's coefficient, to check for linear and non linear relationships
+  cor_tests <- reactive({
+    dat <- scatter_data()
+    list(
+      spearman = cor.test(dat$risk_prev, dat$disease_prev, method = "spearman"),
+      pearson = cor.test(dat$risk_prev, dat$disease_prev, method = "pearson"),
+      n = nrow(dat)
     )
-  } else {
-    paste(
-      "The paired t-test performed on random sample n=",
-      test$parameter+1,
-      " countries resulted in an average difference (Male-Female) of ",
-      round(test$estimate,2),
-      "with the p-value of ",
-      format.pval(test$p.value, digits = 2),
-      "and confidence interval ",
-      round(test$conf.int[1], 2), "to",
-      round(test$conf.int[2], 2), ".",
-      "Based on the significance level of ",
-      t_data$alpha,
-      ", we can conclude that we do not have sufficient evidence ",
-      "of a statistically significant difference in prevalence between sexes."
+  })
+
+  output$correlation_results <- renderUI({
+    tests <- cor_tests()
+
+    row_headings <- c("Number of Countries",
+                   "Spearman rho", "Spearman p-value",
+                   "Pearson r", "Pearson p-value")
+    row_values <- c(tests$n,
+                round(tests$spearman$estimate, 2), round(tests$spearman$p.value, 4),
+                round(tests$pearson$estimate, 2), round(tests$pearson$p.value, 4))
+
+    rows <- paste0(
+      '<tr><td style="text-align:right; padding:6px 25px 6px 0;">', row_headings,
+      '</td><td style="text-align:left; padding:6px 0 6px 25px;">', row_values,
+      '</td></tr>', collapse = ""
     )
-  }
-})
+    HTML(paste0(
+      '<table style="border-collapse:separate; border-spacing:0;">',
+      '<tr><th style="text-align:right; padding:6px 25px 6px 0;"> Metric Name </th>',
+      '<th style="text-align:left; padding:6px 0 6px 25px;">Value</th></tr>',
+      rows, '</table>'
+    ))
+  })
 
-observe({
-  if (isTruthy(sampled_data())){
-    enable("download_sample_data")
-  } else {
-    disable("download_sample_data")
-  }
-})
+  output$correlation_interpretation <- renderUI({
+    tests <- cor_tests()
+    risk_label <- names(risk_factor_choices)[risk_factor_choices == input$risk_factor]
+    disease_label <- disease_labels[input$disease_indicator]
 
-output$download_sample_data<-downloadHandler(
-  filename=function(){
-    paste0("data-sampled.csv")
-  },
-  content=function(file){
-    req(sampled_data())    #keeping as safeguard
-    write.csv(sampled_data(),file,row.names=FALSE)
-  }
-)
+    rho <- round(tests$spearman$estimate, 2)
+    direction <- if (rho > 0) "positive" else "negative"
+    # adding thresholds to interpret the results of the correlation dataset
+    strength <- if (abs(rho) >= 0.6) "strong"
+                else if (abs(rho) >= 0.4) "moderate"
+                else if (abs(rho) >= 0.2) "weak"
+                else "very weak"
+    # using a 5% significance level for the test
+    sig <- if (tests$spearman$p.value < 0.05) "statistically significant" else "not statistically significant"
+
+    # Specific interpretations per combination based on the Spearman Test
+    if (risk_label == "Obesity" && disease_label == "Diabetes") {
+      context <- "Obesity is a well-established risk factor for type 2 diabetes. Higher body fat increases insulin resistance, which is consistent with the observed correlation from both the correlation coefficients."
+    } else if (risk_label == "Obesity" && disease_label == "Hypertension") {
+      context <- "The observed correlation aligns with the known relationship between higher body fat and high blood pressure."
+    } else if (risk_label == "Alcohol" && disease_label == "Diabetes") {
+      context <- "The relationship between alcohol and diabetes is complex and country level data demontsrates that to some extent The relationship appears flat for low to medium alcohol prevalence but turns negative for higher alcohol prevalence which may be be a result of confounding factors. Alcohol prevalence is high in developed countries like Italy, Sweden, New zealand which likely have better health care and lifestyle which explains the lower incidence of Diabetes."
+    } else if (risk_label == "Alcohol" && disease_label == "Hypertension") {
+      context <- "Heavy alcohol consumption is known to raise blood pressure and the plot demonstrates that to some degree. But the relationship turns to a negative correlation for high alcohol prevalence countries indicating presence of confounders such as better lifestyle and healthcare in developed countries. "
+    } else if (risk_label == "Tobacco" && disease_label == "Diabetes") {
+      context <- "The country level plot does not indicate that tobacco consumption is associated with higher Diabetes risk. This is a surprising result becauase smoking is an established risk factor for diabetes. This shows the limitation of country level aggregates along with the age and temporal mislaigment in the data."
+    } else if (risk_label == "Tobacco" && disease_label == "Hypertension") {
+      context <- "This is also a surprising result because smoking is an establsihed risk factor for hyperfactor indicating presence of confounders. Tobacco use includes use of smokeless tobacco products so may be dominated by those products."
+    } else {
+      context <- ""
+    }
+
+    HTML(paste0(
+      "<p>The Spearman correlation between ", risk_label, " and ", disease_label,
+      " prevalence is <b>", rho, "</b>, indicating a <b>", strength, " ", direction,
+      "</b> monotonic relationship. This result is <b>", sig, " </b> (significance level = 5%) . </p> ",
+      "<p>", context, "</p>"
+    ))
+  })
 
 }
 
