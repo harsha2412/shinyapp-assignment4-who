@@ -35,7 +35,7 @@ ui <- navbarPage(
            fluidRow(
              column(12,
                     h2("About the map"),
-                    p("This map shows the heat map of the disease prevalence across 192 countries. The heat map can be generated with different classification strategies as shown below."),
+                    p("This map shows the heat map of the disease prevalence across 192 countries. The heat map can be generated with different classification strategies as shown below.")
                 
              )
            ),
