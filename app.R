@@ -70,7 +70,7 @@ ui <- navbarPage(
   ),
   
   # Tab 2: Global Comparison
-    tabPanel("Global Analysis- Differences in Sex",
+    tabPanel("Global Analysis- Prevalence Difference by Sex",
              useShinyjs(),
              fluidRow(
                column(12,
@@ -429,7 +429,7 @@ observeEvent(
   }
 )
 
-#constructing pravlanece plot
+#constructing prevalence plot
 output$prevalence_ci_plot <- renderPlotly({
   
   ranking <- country_ranking()
