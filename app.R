@@ -9,8 +9,22 @@ source("input_data.R")
 
 # Component 1: UI
 # To Do: Read Me and the app design doc
-ui <- navbarPage(                       
+ui <- navbarPage(
   "Diabetes and Hypertension Analysis from the WHO NCD dataset",
+  header = fluidRow(
+    column(12,
+           h2("Overview"),
+           p("This app explores global diabetes and hypertension prevalence data using the WHO Non Communicable Dataset on health inequality. Source: https://www.who.int/data/sets/health-inequality-monitor-dataset#ncd"),
+           p("Data covers 192 countries with demographic breakdowns by Sex, Place of residence, Education, and Employment."),
+           hr(),
+           tags$div(style = "margin-top: 15px;"),
+           radioButtons("disease_indicator",
+                        "Select Disease:",
+                        choices = map_indicators,
+                        inline = TRUE),
+           style = "padding: 10px 25px;"
+    )
+  ),
   # Map View 
   # To Dos: 
   # 1. Add descriptions on prevalence
@@ -20,18 +34,14 @@ ui <- navbarPage(
   tabPanel("Map View",
            fluidRow(
              column(12,
-                    h2("Overview"),
-                    p("This app explores global diabetes and hypertension prevalence data using the WHO Non Communicable Dataset on health inequality. Source: https://www.who.int/data/sets/health-inequality-monitor-dataset#ncd"),
-                    p("Data covers 192 countries with demographic breakdowns by Sex, Place of residence, Education, and Employment.")
+                    h2("About the map"),
+                    p("This map shows the heat map of the disease prevalence across 192 countries. The heat map can be generated with different classification strategies as shown below.")
+                
              )
            ),
            hr(),
            sidebarLayout(
              sidebarPanel(
-               radioButtons("map_indicator",
-                            "Select Disease:",
-                            choices = map_indicators),
-               hr(),
                selectInput("map_class_method",
                            "Classification Strategy for the Choropleth Maps:",
                            choices = c("Natural Jenks",
@@ -94,17 +104,7 @@ ui <- navbarPage(
                       hr(),
                )
              ),
-             sidebarLayout(
-               sidebarPanel(width = 3,
-   
-               radioButtons("dis_indicator", 
-                           "Select Disease Indicator:",
-                           choices = map_indicators
-                            )
-                     ),
-               
-               mainPanel(width= 9,
-                 tabsetPanel(
+             tabsetPanel(
                    tabPanel("Plot of Prevalence- all countries",
                             h3("Prevalence Estimates by Sex"),
                             p("Comparing male and female prevalence estimates across countries ranked from highest to lowest average prevalence, with 95% confidence intervals."),
@@ -199,8 +199,6 @@ ui <- navbarPage(
                             )
                         )
                    )
-               )
-             )
         )
            
  
@@ -239,9 +237,9 @@ server <- function(input, output, session) {
   
   # ---- Tab 1: Map ----
   map_reactive <- reactive({
-    req(input$map_indicator)
+    req(input$disease_indicator)
     map_data <- disease_data %>%
-      filter(indicator_name == input$map_indicator) %>%
+      filter(indicator_name == input$disease_indicator) %>%
       group_by(indicator_name, setting, iso3) %>%
       summarise(
         setting_average = first(setting_average),
@@ -405,7 +403,7 @@ country_ranking <- reactive({
   
   global_indicator_data %>%
     filter(
-      indicator_name == input$dis_indicator
+      indicator_name == input$disease_indicator
     ) %>%
     group_by(setting) %>%
     filter(
@@ -423,7 +421,7 @@ country_ranking <- reactive({
 
 #resetting page when indicator is changed
 observeEvent(
-  list(input$dis_indicator),
+  list(input$disease_indicator),
   {
     current_page(1)
   }
@@ -446,7 +444,7 @@ output$prevalence_ci_plot <- renderPlotly({
   # Filter original data
   plot_data <- global_indicator_data %>%
     filter(
-      indicator_name == input$dis_indicator,
+      indicator_name == input$disease_indicator,
       setting %in% selected_countries$setting
     ) %>%
     drop_na(estimate, ci_lb, ci_ub) %>%  #not necessary for this data but just in case
@@ -577,7 +575,7 @@ paired_data <- reactive({
   
   global_indicator_data %>%
     filter(
-      indicator_name == input$dis_indicator
+      indicator_name == input$disease_indicator
     ) %>%
     select(indicator_name, setting, subgroup, estimate) %>%
     pivot_wider(            #one row per country having both male and female estimates
@@ -594,7 +592,7 @@ output$difference_histogram <- renderPlotly({
   
   plot_data <- global_indicator_data %>%
     filter(
-      indicator_name == input$dis_indicator
+      indicator_name == input$disease_indicator
     ) %>%
     drop_na(estimate) 
   
