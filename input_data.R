@@ -19,6 +19,9 @@ print(map_indicators)
 #Display labels for disease indicators
 disease_labels <- setNames(c("Hypertension", "Diabetes"), map_indicators)
 
+# Using the display labels for the indicator choices
+map_indicator_choices <- setNames(map_indicators, disease_labels)
+
 # For the dimensional analysis (age, sex, employment, etc), we will still only
 # use the user provided indicator, and additionally ask to select the dimension
 # for comparison.
