@@ -29,7 +29,7 @@ disease_labels <- setNames(c("Hypertension", "Diabetes"), map_indicators)
 global_indicator_data<- disease_data |>
   filter(indicator_abbr %in% c("hypertension_std_3079","diabetes_std_30"))
 
-#Pulling out choices for all the available dimensions that user can compare in hypertension data
+#Pulling out choices for all the available dimensions that user can compare in filtered data
 dim_choices<- global_indicator_data |> pull(dimension) |> unique()
 print(dim_choices)
 
@@ -39,6 +39,22 @@ print(dim_choices)
 print(min(global_indicator_data$ci_lb))
 print(max(global_indicator_data$ci_ub))
 #A minimum of 0 and maximum of 75 will be used for axis scaling
+
+# Tab 3: Within country z-test
+z_test_data<- disease_data |> 
+  filter(indicator_abbr %in% c("hypertension_std_3079","hypertension_3069","diabetes_std_30","diabetes_1869")) |> 
+  mutate(
+    health_outcome = case_when(
+      str_detect(indicator_abbr, "^hypertension") ~ "Hypertension",
+      str_detect(indicator_abbr, "^diabetes") ~ "Diabetes"
+    ),
+    
+    estimate_type = case_when(
+      str_detect(indicator_abbr, "std") ~ "Age-standardized",
+      TRUE ~ "Other estimate"
+    )
+  )
+
 
 # Tab 4: Risk factor data for correlation with disease prevalence
 risk_factor_indicators <- c(

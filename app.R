@@ -25,7 +25,7 @@ ui <- navbarPage(
            style = "padding: 10px 25px;"
     )
   ),
-  # Map View 
+  # ----Tab 1: Map View----
   # To Dos: 
   # 1. Add descriptions on prevalence
   # 2. Add description for each classification method and commentary on which one is better and why is this important: done
@@ -79,7 +79,7 @@ ui <- navbarPage(
            )
   ),
   
-  # Tab 2: Global Comparison
+  # ----Tab 2: Global Comparison----
     tabPanel("Global Analysis- Prevalence Difference by Sex",
              useShinyjs(),
              fluidRow(
@@ -199,18 +199,93 @@ ui <- navbarPage(
                             )
                         )
                    )
-        )
+        ),
            
  
-  # Tab 3: Within-Country Z-Test
- 
-  # Tab 4: some other visualization since longitudinal data is not available for hypertension/diabetes
+  # ----Tab 3: Within-Country Z-Test----
+  
+  tabPanel("Within-Country Test for significance",
+        
+   fluidPage(
+   
+           selectInput(
+             "z_setting",
+             "Select Country:",
+             choices = c("",sort(unique(z_test_data$setting))),
+             selected = "",
+             selectize = TRUE
+           ),
+           helpText("Start typing to search from list"),
+          
+           
+           selectInput(
+             "z_indicator",
+             "Select Health Indicator:",
+             choices = c("","Hypertension","Diabetes"),
+             selected=""
+           ),
+           
+           uiOutput("dimension_ui"),
+           
+           uiOutput("estimate_ui"),
+           
+           helpText("Select your country, indicator, and comparison
+         demographic before running the analysis."),
+           
+           actionButton(
+             "run_analysis",
+             "Run Analysis",
+             icon = icon("play"),
+             class = "btn-primary"
+           ),
+           plotOutput("z_plot")
+           
+      )
+
+      
+  )
+  # ----Tab 4: some other visualization since longitudinal data is not available for hypertension/diabetes----
 
 )
 
+# ----Functions----
+
+#creating function to check the available dimension for selected country and indicator, and that there are
+#at least 2 available subgroups for the dimensions
+
+available_dimensions <- function(country, indicator) {
+  
+  z_test_data %>%
+    filter(
+      setting == country,
+      health_outcome== indicator,
+      !is.na(estimate)
+    ) %>%
+    group_by(dimension) %>%
+    summarise(
+      n_subgroups= n_distinct(subgroup),
+      .groups="drop"
+    ) %>%
+    filter(n_subgroups >= 2) %>%
+    pull(dimension)
+}
+
+#creating function for pulling estimate types in cases where more than one exist (sex)
+available_estimates <- function(country, indicator) {
+  
+  z_test_data %>%
+    filter(
+      setting == country,
+      health_outcome == indicator,
+      dimension == "Sex",
+      !is.na(estimate)
+    ) %>%
+    distinct(estimate_type) %>%
+    pull(estimate_type)
+}
 
 
-# Component 2: Server
+# ----Component 2: Server----
 server <- function(input, output, session) {
   indicators <- unique(disease_data$indicator_name)
   countries <- sort(unique(disease_data$setting)) # not used curently
@@ -826,6 +901,107 @@ output$download_sample_data<-downloadHandler(
     write.csv(sampled_data(),file,row.names=FALSE)
   }
 )
+
+# ---- Tab 3: Within country test ----
+output$dimension_ui <- renderUI({
+  
+  req(input$z_setting, input$z_indicator)
+  
+  dimensions <- available_dimensions(
+    input$z_setting,
+    input$z_indicator
+  )
+  
+  selectInput(
+    "z_dimension",
+    "Select Demographic Variable:",
+    choices = dimensions
+  )
+  
+})
+
+output$estimate_ui<- renderUI({
+  
+  req(input$z_setting,input$z_indicator,input$z_dimension)
+  
+  if (input$z_dimension == "Sex"){
+    estimates<- available_estimates(
+      input$z_setting,
+      input$z_indicator
+    )
+    selectInput(
+      "estimate_type",
+      "Select Estimate Type:",
+      choices= estimates
+    )
+  } else {
+    return(NULL)
+  }
+  
+})
+
+z_selected_data <- eventReactive(input$run_analysis, {
+  
+  req(input$z_setting,input$z_indicator,input$z_dimension)
+  
+  dat <- z_test_data %>%
+    filter(
+      setting == input$z_setting,
+      health_outcome == input$z_indicator,
+      dimension == input$z_dimension
+    )
+  
+  if (input$z_dimension == "Sex") {
+    
+    req(input$estimate_type)
+    
+    dat <- dat %>%
+      filter(estimate_type == input$estimate_type)
+  }
+  
+  dat
+
+},ignoreInit = TRUE)
+
+output$z_plot <- renderPlot({
+  
+  dat <- z_selected_data()
+  
+  req(nrow(dat) > 0)
+  
+  ggplot(dat, aes(x = subgroup, y = estimate)) +
+    geom_col(
+      aes(fill = subgroup),
+      width = 0.65
+    ) +
+    geom_errorbar(
+      aes(ymin = ci_lb, ymax = ci_ub),
+      width = 0.2,
+      linewidth=0.7
+    ) +
+    scale_y_continuous(
+      limits = c(0, 100),
+      breaks = seq(0, 100, 10)
+    )+
+    labs(
+      title = paste("Plot of",unique(dat$indicator_name), "by", unique(dat$dimension)),,
+      subtitle = paste(unique(dat$setting), "-", unique(dat$date)),
+      x = unique(dat$dimension),
+      y = "Prevalence (%)"
+    ) +
+    theme_minimal()+
+    theme(
+      plot.title = element_text(
+        face = "bold",
+        size = 14
+      ),
+      axis.text.x = element_text(
+        size = 11
+      ),
+      legend.position = "none"
+    )
+  
+})
 
 }
 
