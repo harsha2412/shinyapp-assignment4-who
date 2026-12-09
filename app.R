@@ -11,6 +11,7 @@ source("input_data.R")
 # To Do: Read Me and the app design doc
 ui <- navbarPage(
   "Diabetes and Hypertension Analysis from the WHO NCD dataset",
+  id="nav",
   header = fluidRow(
     column(12,
            h2("Overview"),
@@ -18,10 +19,12 @@ ui <- navbarPage(
            p("Data covers 192 countries with demographic breakdowns by Sex, Place of residence, Education, and Employment."),
            hr(),
            tags$div(style = "margin-top: 15px;"),
-           radioButtons("disease_indicator",
+           conditionalPanel(
+             condition= "input.nav !== 'Within-Country Test for significance'",
+             radioButtons("disease_indicator",
                         "Select Disease:",
                         choices = map_indicators,
-                        inline = TRUE),
+                        inline = TRUE)),
            style = "padding: 10px 25px;"
     )
   ),
@@ -206,17 +209,26 @@ ui <- navbarPage(
   
   tabPanel("Within-Country Test for significance",
         
-   fluidPage(
-   
-           selectInput(
+   fluidRow(
+     column(12,
+     h2("Within country Z-testing"),
+     p("some text here")
+     )
+   ),
+     sidebarLayout(
+       sidebarPanel(
+         
+         selectInput(
              "z_setting",
-             "Select Country:",
+             label= tagList(
+               "Select Country:",
+               helpText("Start typing to search from list",
+                        style = "font-weight: normal; margin-top: 2px; margin-bottom: 4px;")
+             ),
              choices = c("",sort(unique(z_test_data$setting))),
              selected = "",
              selectize = TRUE
            ),
-           helpText("Start typing to search from list"),
-          
            
            selectInput(
              "z_indicator",
@@ -229,8 +241,7 @@ ui <- navbarPage(
            
            uiOutput("estimate_ui"),
            
-           helpText("Select your country, indicator, and comparison
-         demographic before running the analysis."),
+           br(),
            
            actionButton(
              "run_analysis",
@@ -238,9 +249,26 @@ ui <- navbarPage(
              icon = icon("play"),
              class = "btn-primary"
            ),
-           plotOutput("z_plot")
-           
-      )
+         
+          helpText("Select your country, indicator, and comparison
+          demographic before running the analysis.")
+       ),
+         
+  
+       
+       mainPanel(
+         tabsetPanel(
+           tabPanel("Bar Chart",
+           plotOutput("z_plot",
+                      height= "550px"
+                      )
+           ),
+           tabPanel("Z-test score for significance",
+                    hr()
+                    )
+         )
+       )
+     )
 
       
   )
