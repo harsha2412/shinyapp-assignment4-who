@@ -1,6 +1,7 @@
 library(shiny)                                                                                                                                                                                                                                                                          
 library(DT)     
 library(plotly) 
+library(shinythemes)
 library(shinyjs) #for disabling buttons
 library(classInt) # for natural jenks  classification strtagy for the maps display 
 # input data load from the input data file
@@ -9,7 +10,7 @@ source("input_data.R")
 
 # Component 1: UI
 # To Do: Read Me and the app design doc
-ui <- navbarPage(
+ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
   "Diabetes and Hypertension Analysis from the WHO NCD dataset",
   id="nav",
   header = fluidRow(
@@ -274,6 +275,7 @@ ui <- navbarPage(
                              uiOutput("z_test_table")
                              ),
                       column(6,
+                             h4("Test interpretation"),
                              textOutput("z_test_interpretation")
                              )
                     ),
