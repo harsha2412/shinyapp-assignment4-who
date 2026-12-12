@@ -25,7 +25,7 @@ ui <- navbarPage(
            h4("Global Prevalence Summary"),
            tableOutput("global_prevalence_table"),
            hr(),
-           HTML("<div style='margin-top: 15px;'></div>"),
+           h2("Disease Specific Analysis"),
            radioButtons("disease_indicator",
                         "Select Disease:",
                         choices = map_indicator_choices,
@@ -42,7 +42,7 @@ ui <- navbarPage(
   tabPanel("Map View",
            fluidRow(
              column(12,
-                    h2("About the map"),
+                    h3("About the map"),
                     p("This map shows the heat map of the disease prevalence across 192 countries. The heat map can be generated with different classification strategies as shown below.")
                 
              )
@@ -93,7 +93,7 @@ ui <- navbarPage(
              useShinyjs(),
              fluidRow(
                column(12,
-                      h2("Paired T-test on Global data"),
+                      h3("Paired T-test on Global data"),
                       p("This tab runs a global comparative analysis for the", 
                         "disease indicator selected (Diabetes or Hypertension",
                         "prevalence) by sex (Male or Female)."),
@@ -216,7 +216,7 @@ ui <- navbarPage(
   tabPanel("Risk Factor Analysis",
            sidebarLayout(
              sidebarPanel(width = 3,
-                          h4("Risk Factor Correlation"),
+                          h3("Risk Factor Correlation"),
                           p("This tab explores the relationship between known NCD risk factors such as obesity, alcohol use and tobacco use and the  disease prevalence for diabetes and hypertension across countries. Select a risk factor below to view the correlation results."),
                           p("Each point on the scatter plot represents one country. The x-axis shows the risk factor prevalence and the y-axis shows the disease prevalence, both using age-standardized country-level estimates."),
                           p(HTML("<i><b>Note: The risk factor prevalence in the dataset is for ages 15+, while the disease prevalence is for ages 30+ years. Additionally the prevalence data for risk factors and diseases was collected across different years therefore the data is not perfectly aligned but these plots and tests still highlight some correlation between the risk and the disease indicator.</b></i>")),
@@ -231,6 +231,7 @@ ui <- navbarPage(
                                 plotlyOutput("risk_scatter_plot", height = "500px")
                          ),
                          column(5, style = "padding-top: 80px;",
+                                
                                 h4("Correlation Results"),
                                 htmlOutput("correlation_results")
                          )
@@ -892,12 +893,12 @@ output$download_sample_data<-downloadHandler(
     risk_label <- names(risk_factor_choices)[risk_factor_choices == input$risk_factor]
     disease_label <- disease_labels[input$disease_indicator]
 
-    p <- ggplot(dat, aes(x = risk_prev, y = disease_prev,
-                         text = paste0("Country: ", setting,
-                                       "<br>", risk_label, ": ", round(risk_prev, 1), "%",
-                                       "<br>", disease_label, ": ", round(disease_prev, 1), "%"))) +
-      geom_point(color = "#65BFA5") +
-      geom_smooth(method = "lm", color = "#8299C3") +
+    p <- ggplot(dat, aes(x = risk_prev, y = disease_prev)) +
+      geom_point(aes(text = paste0("Country: ", setting,
+                                    "<br>", risk_label, ": ", round(risk_prev, 1), "%",
+                                    "<br>", disease_label, ": ", round(disease_prev, 1), "%")),
+                 color = "#65BFA5") +
+      geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#8299C3", alpha = 0.5, linetype = "dashed") +
       labs(x = paste0(risk_label, " Prevalence (%)"),
            y = paste0(disease_label, " Prevalence (%)"),
            title = paste0(risk_label, " vs ", disease_label, " Prevalence")) +
