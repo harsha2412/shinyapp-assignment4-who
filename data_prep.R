@@ -10,7 +10,7 @@ raw_data <- read_excel("who_ncd_data.xlsx", sheet = "Data")
 disease_data <- raw_data %>%
   filter(grepl("Diabetes|Hypertension", indicator_name, ignore.case = TRUE)) %>%
   select(indicator_name, indicator_abbr, setting, iso3, date,
-         dimension, subgroup, estimate, ci_lb, ci_ub, setting_average)
+         dimension, subgroup, estimate, se, ci_lb, ci_ub, setting_average)
 
 # Risk factor data: age-standardized obesity, alcohol, tobacco
 risk_factor_indicators <- c(

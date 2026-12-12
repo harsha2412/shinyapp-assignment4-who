@@ -1,6 +1,7 @@
 library(shiny)                                                                                                                                                                                                                                                                          
 library(DT)     
 library(plotly) 
+library(shinythemes)
 library(shinyjs) #for disabling buttons
 library(classInt) # for natural jenks  classification strtagy for the maps display 
 # input data load from the input data file
@@ -9,8 +10,9 @@ source("input_data.R")
 
 # Component 1: UI
 # To Do: Read Me and the app design doc
-ui <- navbarPage(
+ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
   "Diabetes and Hypertension Analysis from the WHO NCD dataset",
+  id="nav",
   header = fluidRow(
     column(12,
            h2("Overview"),
@@ -25,15 +27,17 @@ ui <- navbarPage(
            h4("Global Prevalence Summary"),
            tableOutput("global_prevalence_table"),
            hr(),
-           HTML("<div style='margin-top: 15px;'></div>"),
-           radioButtons("disease_indicator",
+          HTML("<div style='margin-top: 15px;'></div>"),
+           conditionalPanel(
+             condition= "input.nav !== 'Within-Country Test for significance'",
+             radioButtons("disease_indicator",
                         "Select Disease:",
-                        choices = map_indicator_choices,
-                        inline = TRUE),
+                        choices = map_indicators,
+                        inline = TRUE)),
            style = "padding: 10px 25px;"
     )
   ),
-  # Map View 
+  # ----Tab 1: Map View----
   # To Dos: 
   # 1. Add descriptions on prevalence
   # 2. Add description for each classification method and commentary on which one is better and why is this important: done
@@ -88,7 +92,7 @@ ui <- navbarPage(
            )
   ),
   
-  # Tab 2: Global Comparison
+  # ----Tab 2: Global Comparison----
     tabPanel("Global Analysis- Prevalence Difference by Sex",
              useShinyjs(),
              fluidRow(
@@ -210,7 +214,112 @@ ui <- navbarPage(
                    )
         ),
 
-  # Tab 3: Within-Country Z-Test
+ 
+  # ----Tab 3: Within-Country Z-Test----
+  
+  tabPanel("Within-Country Test for significance",
+        
+   fluidRow(
+     column(12,
+     h2("Within country Z-testing"),
+     p("These analyses examine differences in the prevalence of diabetes and hypertension across demographic subgroups within a selected country. Users can compare reported prevalence estimates between groups defined by sex, education, employment status, and place of residence. Where data are available for two subgroups, a two-sample z-test is used to assess whether the observed difference in prevalence is statistically significant. Confidence intervals are displayed to illustrate the precision and uncertainty surrounding each estimate"),
+      p(strong("Demographic Categories:")),
+     tags$ul(
+       tags$li("Sex: Compares prevalence between individuals who self-report as male and female."),
+       tags$li("Education: Compares prevalence across levels of educational attainment, generally ranging from less than primary education to secondary or higher education."),
+       tags$li("Employment: Compares prevalence between employed and unemployed individuals."),
+       tags$li("Place of Residence: Compares prevalence between individuals living in urban and rural areas."),
+     ),
+     p(strong("Understanding the Prevalence Estimates")),
+     p("The estimates represent the reported prevalence of diabetes or hypertension within each demographic subgroup. Depending on the indicator and available data, estimates may be age-standardized or crude (non-age-standardized)."),
+     tags$ul(
+       tags$li("Age-standardized prevalence: Adjusted to a standard age distribution to account for differences in population age structures, allowing more meaningful comparisons across populations."),
+       tags$li("Non-age-standardized (crude) prevalence: Represents the observed prevalence in the surveyed population without adjustment for age distribution.")
+     ),
+     p("The availability of age-standardized estimates varies by indicator, country, and demographic category. Therefore, the type of estimate provided depends on the underlying WHO dataset and should be considered when interpreting comparisons.")
+     )
+   ),
+     sidebarLayout(
+       sidebarPanel(
+         
+         selectInput(
+             "z_setting",
+             label= tagList(
+               "Select Country:",
+               helpText("Start typing to search from list",
+                        style = "font-weight: normal; margin-top: 2px; margin-bottom: 4px;")
+             ),
+             choices = c("",sort(unique(z_test_data$setting))),
+             selected = "",
+             selectize = TRUE
+           ),
+           
+           selectInput(
+             "z_indicator",
+             "Select Health Indicator:",
+             choices = c("","Hypertension","Diabetes"),
+             selected=""
+           ),
+           
+           uiOutput("dimension_ui"),
+           
+           uiOutput("estimate_ui"),
+           
+           br(),
+           
+           actionButton(
+             "run_analysis",
+             "Run Analysis",
+             icon = icon("play"),
+             class = "btn-primary"
+           ),
+         
+          helpText("Select your country, indicator, and comparison
+          demographic before running the analysis.")
+       ),
+         
+  
+       
+       mainPanel(
+         tabsetPanel(
+           tabPanel("Bar Chart",
+           plotlyOutput("z_plot"
+                      )
+           ),
+           tabPanel("Z-test score for significance",
+                    h4("Independent Z-Test"),
+                    conditionalPanel(
+                      condition = "output.show_panel == true",
+                      uiOutput("education_comparison_ui")
+                      ),
+                    
+                    fluidRow(
+                      column(6,
+                             uiOutput("z_test_table")
+                             ),
+                      column(6,
+                             h4("Test interpretation"),
+                             textOutput("z_test_interpretation")
+                             )
+                    ),
+                    hr(),
+                    h4("About this statistical test"),
+                    p("An independent two-group z-test is used to compare prevalence estimates between the selected groups. The test uses the standard errors provided in the WHO dataset to calculate the standard error of the difference."),
+                    p("The analysis assumes that:"),
+                    tags$ul(
+                      tags$li("The two groups are independent"),
+                      tags$li("The sample sizes are sufficiently large for a normal approximation."),
+                      tags$li("The reported standard errors appropriately represent the uncertainty in each prevalence estimate."),
+                      ),
+                    p("The test uses a two-sided significance level of 0.05 by default. Results should be interpreted as approximate comparisons because the underlying survey sampling design and potential covariance between estimates may not be fully accounted for.")
+                    
+           )      
+         )
+       )
+     )
+
+      
+  ),
 
   # Tab 4: Risk Factor Correlation Analysis
   tabPanel("Risk Factor Analysis",
@@ -248,9 +357,90 @@ ui <- navbarPage(
 
 )
 
+# ----Functions----
+
+#creating function to check the available dimension for selected country and indicator, and that there are
+#at least 2 available subgroups for the dimensions
+
+available_dimensions <- function(country, indicator) {
+  
+  z_test_data %>%
+    filter(
+      setting == country,
+      health_outcome== indicator,
+      !is.na(estimate)
+    ) %>%
+    group_by(dimension) %>%
+    summarise(
+      n_subgroups= n_distinct(subgroup),
+      .groups="drop"
+    ) %>%
+    filter(n_subgroups >= 2) %>%
+    pull(dimension)
+}
+
+#creating function for pulling estimate types in cases where more than one exist (sex)
+available_estimates <- function(country, indicator) {
+  
+  z_test_data %>%
+    filter(
+      setting == country,
+      health_outcome == indicator,
+      dimension == "Sex",
+      !is.na(estimate)
+    ) %>%
+    distinct(estimate_type) %>%
+    pull(estimate_type)
+}
+
+#function for conducting z test
+independent_z_test <- function(data, alpha = 0.05) {
+  
+  # Require exactly two groups
+  validate(
+    need(nrow(data) == 2, "Exactly two groups are required."),
+    need(all(!is.na(data$estimate)), "Missing prevalence estimates."),
+    need(all(!is.na(data$se)), "Missing standard errors."),
+    need(all(data$se > 0), "Standard errors must be positive.")
+  )
+  
+  # Extract estimates and standard errors
+  estimate1 <- data$estimate[1]
+  estimate2 <- data$estimate[2]
+  
+  se1 <- data$se[1]
+  se2 <- data$se[2]
+  
+  # Difference and standard error of difference
+  difference <- estimate1 - estimate2
+  se_difference <- sqrt(se1^2 + se2^2)
+  
+  # Z statistic and two-sided p-value
+  z_stat <- difference / se_difference
+  p_value <- 2 * pnorm(-abs(z_stat))
+  
+  z_critical <- qnorm(1 - alpha / 2)
+  
+  # Confidence interval for the difference
+  ci_lower <- difference - z_critical * se_difference
+  ci_upper <- difference + z_critical * se_difference
+  
+  data.frame(
+    Group_1 = data$subgroup[1],
+    Estimate_1= estimate1,
+    Group_2 = data$subgroup[2],
+    Estimate_2= estimate2,
+    Difference = difference,
+    SE_difference = se_difference,
+    Z_statistic = z_stat,
+    P_value = p_value,
+    CI_lower = ci_lower,
+    CI_upper = ci_upper
+  )
+}
 
 
-# Component 2: Server
+# ----Component 2: Server----
 server <- function(input, output, session) {
   indicators <- unique(disease_data$indicator_name)
   countries <- sort(unique(disease_data$setting)) # not used curently
@@ -867,6 +1057,310 @@ output$download_sample_data<-downloadHandler(
   }
 )
 
+
+# ---- Tab 3: Within country test ----
+output$dimension_ui <- renderUI({
+  
+  req(input$z_setting, input$z_indicator)
+  
+  dimensions <- available_dimensions(
+    input$z_setting,
+    input$z_indicator
+  )
+  
+  selectInput(
+    "z_dimension",
+    "Select Demographic Variable:",
+    choices = dimensions
+  )
+  
+})
+
+output$estimate_ui<- renderUI({
+  
+  req(input$z_setting,input$z_indicator,input$z_dimension)
+  
+  if (input$z_dimension == "Sex"){
+    estimates<- available_estimates(
+      input$z_setting,
+      input$z_indicator
+    )
+    selectInput(
+      "estimate_type",
+      "Select Estimate Type:",
+      choices= estimates
+    )
+  } else {
+    return(NULL)
+  }
+  
+})
+
+z_selected_data <- eventReactive(input$run_analysis, {
+  
+  req(input$z_setting,input$z_indicator,input$z_dimension)
+  
+  dat <- z_test_data %>%
+    filter(
+      setting == input$z_setting,
+      health_outcome == input$z_indicator,
+      dimension == input$z_dimension
+    )
+  
+  if (input$z_dimension == "Sex") {
+    
+    req(input$estimate_type)
+    
+    dat <- dat %>%
+      filter(estimate_type == input$estimate_type)
+  }
+  dat <- dat %>% mutate(
+    tooltip= paste0(
+      "Country: ", setting,
+      "<br>Subgroup: ", subgroup,
+      "<br>Prevalence: ", round(estimate, 2), "%",
+      "<br>95% CI: ", round(ci_lb, 2),
+      " - ", round(ci_ub, 2), "%"
+    )
+  )
+  
+  dat
+
+},ignoreInit = TRUE)
+
+output$z_plot <- renderPlotly({
+  
+  dat <- z_selected_data()
+  
+  req(nrow(dat) > 0)
+  
+  p<- ggplot(dat, aes(x = subgroup, y = estimate, text=tooltip)) +
+    geom_col(
+      aes(fill = subgroup),
+      width = 0.65
+    ) +
+    geom_errorbar(
+      aes(ymin = ci_lb, ymax = ci_ub),
+      width = 0.2,
+      linewidth=0.7
+    ) +
+    scale_y_continuous(
+      limits = c(0, 100),
+      breaks = seq(0, 100, 10)
+    )+
+    labs(
+      x = unique(dat$dimension),
+      y = "Prevalence (%)"
+    ) +
+    theme_minimal()+
+    theme(
+      plot.title = element_text(
+        face = "bold",
+        size = 14
+      ),
+      axis.text.x = element_text(
+        size = 11
+      ),
+      legend.position = "none"
+    )
+  ggplotly(p, tooltip = "text", width=1000, height = 700) %>%
+    layout(
+      title = list(
+        text = paste0(
+          "Plot of ", unique(dat$indicator_name),
+          " by ", unique(dat$dimension),
+          "<br><br><sup>",
+          unique(dat$setting), " - ", unique(dat$date),
+          "</sup>"
+        ),
+        x = 0.5,
+        xanchor = "center",
+        font = list(size = 18)
+      ),
+      autosize= TRUE,
+      margin = list(l = 120, r = 40, t = 100, b = 80)
+    )
+})
+
+show_panel <- reactiveVal(FALSE)
+
+# Show panel only when the button is clicked AND category is Education
+observeEvent(input$run_analysis, {
+  show_panel(input$z_dimension == "Education (3 groups)")
+})
+
+# Hide panel whenever any of the three inputs changes
+observeEvent(
+  list(input$z_setting, input$z_indicator, input$z_dimension),
+  {
+    show_panel(FALSE)
+  },
+  ignoreInit = TRUE
+)
+
+# Adding to the UI as conditional element
+output$show_panel <- reactive({
+  show_panel() && input$z_dimension == "Education (3 groups)"
+})
+
+outputOptions(output, "show_panel", suspendWhenHidden = FALSE)
+
+output$education_comparison_ui <- renderUI({
+  
+  req(input$z_setting, input$z_indicator, input$z_dimension)
+  
+  if (input$z_dimension == "Education (3 groups)") {
+    
+    # Get available education subgroups
+    education_groups <- z_selected_data() %>%
+      pull(subgroup) %>%
+      unique() %>%
+      sort()
+    
+    tagList(
+      selectInput(
+        "education_group1",
+        "Select first education group:",
+        choices = education_groups
+      ),
+      
+      selectInput(
+        "education_group2",
+        "Select second education group:",
+        choices = education_groups,
+        selected = education_groups[2]
+      )
+    )
+  } else {
+    return (NULL)
+  }
+})
+
+z_test_results <- reactive({
+  dat <- z_selected_data()
+  req(input$z_setting, input$z_indicator, input$z_dimension)
+  
+  if (input$z_dimension == "Education (3 groups)") {
+    
+    req(input$education_group1, input$education_group2)
+    
+    validate(
+      need(
+        input$education_group1 != input$education_group2,
+        "Please select two different education groups."
+      )
+    )
+    
+    #only pick rows that have the two groups selected
+    dat <- dat %>%
+      filter(
+        subgroup %in% c(
+          input$education_group1,
+          input$education_group2
+        )
+      )
+  }
+  
+  validate(
+    need(nrow(dat) == 2, "Exactly two groups are required.")
+  )
+  
+  independent_z_test(
+    data = dat,
+    alpha = 0.05
+  )
+})
+
+output$z_test_table <- renderUI({
+  result <- z_test_results()
+  
+  result %>%
+    select(
+      Group_1,
+      Estimate_1,
+      Group_2,
+      Estimate_2,
+      Difference,
+      SE_difference,
+      Z_statistic,
+      P_value,
+      CI_lower,
+      CI_upper
+    ) %>%
+    mutate(across(where(is.numeric), ~ round(.x, 4))) %>%
+    mutate(across(everything(), as.character)) %>%
+    pivot_longer(
+      cols = everything(),
+      names_to = "Statistic",
+      values_to = "Result"
+    ) %>%
+    mutate(
+      Statistic = recode(
+        Statistic,
+        Group_1 = "Group 1",
+        Estimate_1= "Prevalence 1 (%)",
+        Group_2 = "Group 2",
+        Estimate_2= "Prevalence 2 (%)",
+        Difference = "Difference (Group 1-Group 2)",
+        SE_difference = "Standard Error of difference",
+        Z_statistic = "Z Statistic",
+        P_value = "P-value",
+        CI_lower = "95% CI (Lower)",
+        CI_upper = "95% CI (Upper)"
+      )
+    ) %>%
+    knitr::kable(
+      format = "html",
+      col.names = c("Statistic", "Result"),
+      caption = "Independent Z-Test for two groups"
+    ) %>%
+    kableExtra::kable_styling(
+      bootstrap_options = c("striped", "hover", "condensed"),
+      full_width = FALSE,
+      position = "center"
+    )%>%
+    
+    #as.character() %>%
+    HTML()
+})
+
+output$z_test_interpretation <- renderText({
+  result <- z_test_results()
+  
+  if (result$P_value < 0.05) {
+    paste(
+      "The test performed resulted in an average difference ",
+      "in prevalence between ",
+      result$Group_1, " and ", result$Group_2, "of",
+      round(result$Difference,2),
+      "with a p-value of ",
+      round(result$P_value, digits = 2),
+      "and confidence interval ",
+      round(result$CI_lower, 2), "to",
+      round(result$CI_upper, 2), ".",
+      "Based on the significance level of 0.05",
+      ", we can conclude that there is sufficient evidence ",
+      "of a statistically significant difference in prevalence."
+    )
+  } else {
+    paste(
+      "The test performed resulted in an average difference ",
+      "in prevalence between groups ",
+      result$Group_1, " - ", result$Group_2, "of",
+      round(result$Difference,2),
+      "with a p-value of ",
+      round(result$P_value, digits = 2),
+      "and confidence interval ",
+      round(result$CI_lower, 2), "to",
+      round(result$CI_upper, 2), ".",
+      "Based on the significance level of 0.05",
+      ", we can conclude that we not have sufficient evidence ",
+      "of a statistically significant difference in prevalence."
+    )
+  }
+})
+
+
   # ---- Tab 4: Risk Factor Correlation ----
 
   scatter_data <- reactive({
@@ -978,6 +1472,7 @@ output$download_sample_data<-downloadHandler(
       "<p>", context, "</p>"
     ))
   })
+
 
 }
 
