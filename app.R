@@ -14,13 +14,21 @@ ui <- navbarPage(
   header = fluidRow(
     column(12,
            h2("Overview"),
-           p("This app explores global diabetes and hypertension prevalence data using the WHO Non Communicable Dataset on health inequality. Source: https://www.who.int/data/sets/health-inequality-monitor-dataset#ncd"),
+           p(HTML("This app explores global diabetes and hypertension prevalence data using the WHO Non Communicable Dataset on health inequality. Source: <a href='https://www.who.int/data/sets/health-inequality-monitor-dataset#ncd' target='_blank'>WHO NCD Health Inequality Monitor</a>")),
            p("Data covers 192 countries with demographic breakdowns by Sex, Place of residence, Education, and Employment."),
+           p("The disease prevalence data is age-standardized and includes adults aged 30+ years.",
+             "Hypertension data is from 2019 and diabetes data is from 2022."),
+           p("We also study risk factors such as Obesity, Alcohol use and Tobacco use for these two diseases.",
+             "The risk factor prevalence data is age-standardized but includes adults aged 15+ years.",
+             "Obesity and tobacco data are from 2024, and alcohol data is from 2020."),
+           p(HTML("<i><b> Note: The disease and risk factor data are from different years and are not for the exact same age ranges, which is a limitation of the cross-indicator analysis.</i></b>")),
+           h4("Global Prevalence Summary"),
+           tableOutput("global_prevalence_table"),
            hr(),
-           tags$div(style = "margin-top: 15px;"),
+           HTML("<div style='margin-top: 15px;'></div>"),
            radioButtons("disease_indicator",
                         "Select Disease:",
-                        choices = map_indicators,
+                        choices = map_indicator_choices,
                         inline = TRUE),
            style = "padding: 10px 25px;"
     )
@@ -62,18 +70,19 @@ ui <- navbarPage(
                width = 3
              ),
              mainPanel(
-               h4("Global Prevalence Summary"),
-               tableOutput("global_prevalence_table"),
-               hr(),
-               h4("Prevalence Heat Map across Countries"),
-               plotlyOutput("map_plot", height = "600px"),
-               tags$p(tags$em(
-                 "Hover for details, scroll to zoom"),
-                 style = "text-align:center; color:grey;"),
-               hr(),
-               h4("Top Countries by Prevalence"),
-               div(DT::dataTableOutput("top_countries_table"),
-                   style = "margin: 0 auto;"),
+               tabsetPanel(
+                 tabPanel("Heat Map",
+                          h4("Prevalence Heat Map across Countries"),
+                          plotlyOutput("map_plot", height = "600px"),
+                          p(HTML("<i>Hover for details, scroll to zoom</i>"),
+                            style = "text-align:center; color:grey;")
+                 ),
+                 tabPanel("Top Countries by Prevalence",
+                          h4("Top Countries by Prevalence"),
+                          div(DT::dataTableOutput("top_countries_table"),
+                              style = "margin: 0 auto;")
+                 )
+               ),
                width = 9
              )
            )
@@ -199,12 +208,43 @@ ui <- navbarPage(
                             )
                         )
                    )
-        )
-           
- 
+        ),
+
   # Tab 3: Within-Country Z-Test
- 
-  # Tab 4: some other visualization since longitudinal data is not available for hypertension/diabetes
+
+  # Tab 4: Risk Factor Correlation Analysis
+  tabPanel("Risk Factor Analysis",
+           sidebarLayout(
+             sidebarPanel(width = 3,
+                          h4("Risk Factor Correlation"),
+                          p("This tab explores the relationship between known NCD risk factors such as obesity, alcohol use and tobacco use and the  disease prevalence for diabetes and hypertension across countries. Select a risk factor below to view the correlation results."),
+                          p("Each point on the scatter plot represents one country. The x-axis shows the risk factor prevalence and the y-axis shows the disease prevalence, both using age-standardized country-level estimates."),
+                          p(HTML("<i><b>Note: The risk factor prevalence in the dataset is for ages 15+, while the disease prevalence is for ages 30+ years. Additionally the prevalence data for risk factors and diseases was collected across different years therefore the data is not perfectly aligned but these plots and tests still highlight some correlation between the risk and the disease indicator.</b></i>")),
+                          hr(),
+                          selectInput("risk_factor",
+                                      "Select Risk Factor:",
+                                      choices = risk_factor_choices)
+             ),
+             mainPanel(width = 9,
+                       fluidRow(
+                         column(7,
+                                plotlyOutput("risk_scatter_plot", height = "500px")
+                         ),
+                         column(5, style = "padding-top: 80px;",
+                                h4("Correlation Results"),
+                                htmlOutput("correlation_results")
+                         )
+                       ),
+                       hr(),
+                       fluidRow(
+                         column(12,
+                                h4("Interpretation"),
+                                htmlOutput("correlation_interpretation")
+                         )
+                       )
+             )
+           )
+  )
 
 )
 
@@ -826,6 +866,118 @@ output$download_sample_data<-downloadHandler(
     write.csv(sampled_data(),file,row.names=FALSE)
   }
 )
+
+  # ---- Tab 4: Risk Factor Correlation ----
+
+  scatter_data <- reactive({
+    req(input$disease_indicator, input$risk_factor)
+
+    disease <- disease_data %>%
+      filter(indicator_name == input$disease_indicator) %>%
+      select(setting, setting_average) %>%
+      distinct() %>%
+      rename(disease_prev = setting_average)
+
+    risk <- risk_factor_data %>%
+      filter(indicator_name == input$risk_factor) %>%
+      rename(risk_prev = setting_average)
+
+    inner_join(disease, risk, by = "setting")
+  })
+
+  output$risk_scatter_plot <- renderPlotly({
+    dat <- scatter_data()
+    req(nrow(dat) > 0)
+
+    risk_label <- names(risk_factor_choices)[risk_factor_choices == input$risk_factor]
+    disease_label <- disease_labels[input$disease_indicator]
+
+    p <- ggplot(dat, aes(x = risk_prev, y = disease_prev,
+                         text = paste0("Country: ", setting,
+                                       "<br>", risk_label, ": ", round(risk_prev, 1), "%",
+                                       "<br>", disease_label, ": ", round(disease_prev, 1), "%"))) +
+      geom_point(color = "#65BFA5") +
+      geom_smooth(method = "lm", color = "#8299C3") +
+      labs(x = paste0(risk_label, " Prevalence (%)"),
+           y = paste0(disease_label, " Prevalence (%)"),
+           title = paste0(risk_label, " vs ", disease_label, " Prevalence")) +
+      theme_minimal()
+
+    ggplotly(p, tooltip = "text")
+  })
+
+  # computing both Spearman's and Pearson's coefficient, to check for linear and non linear relationships
+  cor_tests <- reactive({
+    dat <- scatter_data()
+    list(
+      spearman = cor.test(dat$risk_prev, dat$disease_prev, method = "spearman"),
+      pearson = cor.test(dat$risk_prev, dat$disease_prev, method = "pearson"),
+      n = nrow(dat)
+    )
+  })
+
+  output$correlation_results <- renderUI({
+    tests <- cor_tests()
+
+    row_headings <- c("Number of Countries",
+                   "Spearman rho", "Spearman p-value",
+                   "Pearson r", "Pearson p-value")
+    row_values <- c(tests$n,
+                round(tests$spearman$estimate, 2), round(tests$spearman$p.value, 4),
+                round(tests$pearson$estimate, 2), round(tests$pearson$p.value, 4))
+
+    rows <- paste0(
+      '<tr><td style="text-align:right; padding:6px 25px 6px 0;">', row_headings,
+      '</td><td style="text-align:left; padding:6px 0 6px 25px;">', row_values,
+      '</td></tr>', collapse = ""
+    )
+    HTML(paste0(
+      '<table style="border-collapse:separate; border-spacing:0;">',
+      '<tr><th style="text-align:right; padding:6px 25px 6px 0;"> Metric Name </th>',
+      '<th style="text-align:left; padding:6px 0 6px 25px;">Value</th></tr>',
+      rows, '</table>'
+    ))
+  })
+
+  output$correlation_interpretation <- renderUI({
+    tests <- cor_tests()
+    risk_label <- names(risk_factor_choices)[risk_factor_choices == input$risk_factor]
+    disease_label <- disease_labels[input$disease_indicator]
+
+    rho <- round(tests$spearman$estimate, 2)
+    direction <- if (rho > 0) "positive" else "negative"
+    # adding thresholds to interpret the results of the correlation dataset
+    strength <- if (abs(rho) >= 0.6) "strong"
+                else if (abs(rho) >= 0.4) "moderate"
+                else if (abs(rho) >= 0.2) "weak"
+                else "very weak"
+    # using a 5% significance level for the test
+    sig <- if (tests$spearman$p.value < 0.05) "statistically significant" else "not statistically significant"
+
+    # Specific interpretations per combination based on the Spearman Test
+    if (risk_label == "Obesity" && disease_label == "Diabetes") {
+      context <- "Obesity is a well-established risk factor for type 2 diabetes. Higher body fat increases insulin resistance, which is consistent with the observed correlation from both the correlation coefficients."
+    } else if (risk_label == "Obesity" && disease_label == "Hypertension") {
+      context <- "The observed correlation aligns with the known relationship between higher body fat and high blood pressure."
+    } else if (risk_label == "Alcohol" && disease_label == "Diabetes") {
+      context <- "The relationship between alcohol and diabetes is complex and country level data demontsrates that to some extent The relationship appears flat for low to medium alcohol prevalence but turns negative for higher alcohol prevalence which may be be a result of confounding factors. Alcohol prevalence is high in developed countries like Italy, Sweden, New zealand which likely have better health care and lifestyle which explains the lower incidence of Diabetes."
+    } else if (risk_label == "Alcohol" && disease_label == "Hypertension") {
+      context <- "Heavy alcohol consumption is known to raise blood pressure and the plot demonstrates that to some degree. But the relationship turns to a negative correlation for high alcohol prevalence countries indicating presence of confounders such as better lifestyle and healthcare in developed countries. "
+    } else if (risk_label == "Tobacco" && disease_label == "Diabetes") {
+      context <- "The country level plot does not indicate that tobacco consumption is associated with higher Diabetes risk. This is a surprising result becauase smoking is an established risk factor for diabetes. This shows the limitation of country level aggregates along with the age and temporal mislaigment in the data."
+    } else if (risk_label == "Tobacco" && disease_label == "Hypertension") {
+      context <- "This is also a surprising result because smoking is an establsihed risk factor for hyperfactor indicating presence of confounders. Tobacco use includes use of smokeless tobacco products so may be dominated by those products."
+    } else {
+      context <- ""
+    }
+
+    HTML(paste0(
+      "<p>The Spearman correlation between ", risk_label, " and ", disease_label,
+      " prevalence is <b>", rho, "</b>, indicating a <b>", strength, " ", direction,
+      "</b> monotonic relationship. This result is <b>", sig, " </b> (significance level = 5%) . </p> ",
+      "<p>", context, "</p>"
+    ))
+  })
 
 }
 
