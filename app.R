@@ -28,11 +28,12 @@ ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
            tableOutput("global_prevalence_table"),
            hr(),
           HTML("<div style='margin-top: 15px;'></div>"),
+           h2("Disease Specific Analysis"),
            conditionalPanel(
              condition= "input.nav !== 'Within-Country Test for significance'",
              radioButtons("disease_indicator",
                         "Select Disease:",
-                        choices = map_indicators,
+                        choices = map_indicator_choices,
                         inline = TRUE)),
            style = "padding: 10px 25px;"
     )
@@ -46,7 +47,7 @@ ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
   tabPanel("Map View",
            fluidRow(
              column(12,
-                    h2("About the map"),
+                    h3("About the map"),
                     p("This map shows the heat map of the disease prevalence across 192 countries. The heat map can be generated with different classification strategies as shown below.")
                 
              )
@@ -97,7 +98,7 @@ ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
              useShinyjs(),
              fluidRow(
                column(12,
-                      h2("Paired T-test on Global data"),
+                      h3("Paired T-test on Global data"),
                       p("This tab runs a global comparative analysis for the", 
                         "disease indicator selected (Diabetes or Hypertension",
                         "prevalence) by sex (Male or Female)."),
@@ -221,7 +222,7 @@ ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
         
    fluidRow(
      column(12,
-     h2("Within country Z-testing"),
+     h3("Within country Z-testing"),
      p("These analyses examine differences in the prevalence of diabetes and hypertension across demographic subgroups within a selected country. Users can compare reported prevalence estimates between groups defined by sex, education, employment status, and place of residence. Where data are available for two subgroups, a two-sample z-test is used to assess whether the observed difference in prevalence is statistically significant. Confidence intervals are displayed to illustrate the precision and uncertainty surrounding each estimate"),
       p(strong("Demographic Categories:")),
      tags$ul(
@@ -325,7 +326,7 @@ ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
   tabPanel("Risk Factor Analysis",
            sidebarLayout(
              sidebarPanel(width = 3,
-                          h4("Risk Factor Correlation"),
+                          h3("Risk Factor Correlation"),
                           p("This tab explores the relationship between known NCD risk factors such as obesity, alcohol use and tobacco use and the  disease prevalence for diabetes and hypertension across countries. Select a risk factor below to view the correlation results."),
                           p("Each point on the scatter plot represents one country. The x-axis shows the risk factor prevalence and the y-axis shows the disease prevalence, both using age-standardized country-level estimates."),
                           p(HTML("<i><b>Note: The risk factor prevalence in the dataset is for ages 15+, while the disease prevalence is for ages 30+ years. Additionally the prevalence data for risk factors and diseases was collected across different years therefore the data is not perfectly aligned but these plots and tests still highlight some correlation between the risk and the disease indicator.</b></i>")),
@@ -1144,6 +1145,7 @@ output$z_plot <- renderPlotly({
       width = 0.2,
       linewidth=0.7
     ) +
+    scale_fill_manual(values = c("#b3cde3", "#8856a7", "#810f7c")) +
     scale_y_continuous(
       limits = c(0, 100),
       breaks = seq(0, 100, 10)
@@ -1386,12 +1388,12 @@ output$z_test_interpretation <- renderText({
     risk_label <- names(risk_factor_choices)[risk_factor_choices == input$risk_factor]
     disease_label <- disease_labels[input$disease_indicator]
 
-    p <- ggplot(dat, aes(x = risk_prev, y = disease_prev,
-                         text = paste0("Country: ", setting,
-                                       "<br>", risk_label, ": ", round(risk_prev, 1), "%",
-                                       "<br>", disease_label, ": ", round(disease_prev, 1), "%"))) +
-      geom_point(color = "#65BFA5") +
-      geom_smooth(method = "lm", color = "#8299C3") +
+    p <- ggplot(dat, aes(x = risk_prev, y = disease_prev)) +
+      geom_point(aes(text = paste0("Country: ", setting,
+                                    "<br>", risk_label, ": ", round(risk_prev, 1), "%",
+                                    "<br>", disease_label, ": ", round(disease_prev, 1), "%")),
+                 color = "#65BFA5") +
+      geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#8299C3", alpha = 0.5, linetype = "dashed") +
       labs(x = paste0(risk_label, " Prevalence (%)"),
            y = paste0(disease_label, " Prevalence (%)"),
            title = paste0(risk_label, " vs ", disease_label, " Prevalence")) +
