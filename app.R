@@ -47,48 +47,56 @@ ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
   tabPanel("Map View",
            fluidRow(
              column(12,
-                    h3("About the map"),
-                    p("This map shows the heat map of the disease prevalence across 192 countries. The heat map can be generated with different classification strategies as shown below.")
-                
+                    h3("Inter Country Prevalence Comparison"),
+                    p("This tab compares disease prevalence across 192 countries using a choropleth heat map with configurable classification strategies and a ranked table of the highest prevalence countries.")
              )
            ),
            hr(),
-           sidebarLayout(
-             sidebarPanel(
-               selectInput("map_class_method",
-                           "Classification Strategy for the Choropleth Maps:",
-                           choices = c("Natural Jenks",
-                                       "Equal Interval",
-                                       "Quantile")),
-               hr(),
-               h5("About Classification (number of classes= 5)"),
-               p(strong("Equal Interval:"),
-                 "This is a fixed width interval classification strategy where we divide the observed values into n equal classes such that the width of the interval in each class is equal. These intervals are created by dividing the range of the entire data by the number of classes. This method is useful when comparing maps across different indicators/diseases as the colors would mean the same thing. We can force the intervals to be exactly the same for this"),
-               p(strong("Quantile:"),
-                 "This is a quantile based classification strategy where each interval has about the same number of units (countries here). These intervals are created by sorting the values for each country and segmenting by number of countries/ classes, we use the quantile function in the code directly. This strategy is useful when we are interested in the top x% or relative ranking across countries."),
-               p(strong("Natural Jenks:"),
-                 "This is a clustering based segmentation approach which aims to reduce the variance within the intervals and increase the disparity across different intervals. This ensures that we dont have large jumps within the same interval or color group. We use the classInt library to do the clustering optimally. This is the best strategy when analysing stand alone geo data. "),
-               hr(),
-               numericInput("top_n", "Top N Countries:",
-                            value = 10, min = 1,
-                            max = 192, step = 1),
-               width = 3
-             ),
-             mainPanel(
-               tabsetPanel(
-                 tabPanel("Heat Map",
+           tabsetPanel(
+             tabPanel("Heat Map",
+                      h4("About the Heat Map"),
+                      p("The heat map below visualizes disease prevalence using a 5-class color scheme. Select a classification strategy from the sidebar to change how countries are grouped into color categories."),
+                      sidebarLayout(
+                        sidebarPanel(
+                          selectInput("map_class_method",
+                                      "Classification Strategy for the Choropleth Maps:",
+                                      choices = c("Natural Jenks",
+                                                  "Equal Interval",
+                                                  "Quantile")),
+                          hr(),
+                          h5("About Classification (number of classes= 5)"),
+                          p(strong("Equal Interval:"),
+                            "This is a fixed width interval classification strategy where we divide the observed values into n equal classes such that the width of the interval in each class is equal. These intervals are created by dividing the range of the entire data by the number of classes. This method is useful when comparing maps across different indicators/diseases as the colors would mean the same thing. We can force the intervals to be exactly the same for this"),
+                          p(strong("Quantile:"),
+                            "This is a quantile based classification strategy where each interval has about the same number of units (countries here). These intervals are created by sorting the values for each country and segmenting by number of countries/ classes, we use the quantile function in the code directly. This strategy is useful when we are interested in the top x% or relative ranking across countries."),
+                          p(strong("Natural Jenks:"),
+                            "This is a clustering based segmentation approach which aims to reduce the variance within the intervals and increase the disparity across different intervals. This ensures that we dont have large jumps within the same interval or color group. We use the classInt library to do the clustering optimally. This is the best strategy when analysing stand alone geo data. "),
+                          width = 3
+                        ),
+                        mainPanel(
                           h4("Prevalence Heat Map across Countries"),
                           plotlyOutput("map_plot", height = "600px"),
                           p(HTML("<i>Hover for details, scroll to zoom</i>"),
-                            style = "text-align:center; color:grey;")
-                 ),
-                 tabPanel("Top Countries by Prevalence",
+                            style = "text-align:center; color:grey;"),
+                          width = 9
+                        )
+                      )
+             ),
+             tabPanel("Top Countries by Prevalence",
+                      sidebarLayout(
+                        sidebarPanel(
+                          numericInput("top_n", "Top N Countries:",
+                                       value = 10, min = 1,
+                                       max = 192, step = 1),
+                          width = 3
+                        ),
+                        mainPanel(
                           h4("Top Countries by Prevalence"),
                           div(DT::dataTableOutput("top_countries_table"),
-                              style = "margin: 0 auto;")
-                 )
-               ),
-               width = 9
+                              style = "margin: 0 auto;"),
+                          width = 9
+                        )
+                      )
              )
            )
   ),
