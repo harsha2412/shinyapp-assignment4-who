@@ -7,7 +7,7 @@ Monitor\
 **Contributors:** Harsha Helsing and Manya Gupta\
 **Status:** Final project documentation\
 **Repository:** \[https://github.com/harsha2412/shinyapp-assignment4-who\] \
-**Live application:** \[app link after deployment\]
+**Live application:** \[https://harsha-helsing.shinyapps.io/shinyapp-assignment4-who/\]
 
 ## Project Purpose
 
