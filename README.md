@@ -4,9 +4,9 @@
 **Project:** Analyze the global and country based prevalence of hypertension and diabetes. 
 Monitor\
 **Application:** R Shiny\
-**Contributors:** Harsha Helsing and Manya Gupta
+**Contributors:** Harsha Helsing and Manya Gupta\
 **Status:** Final project documentation\
-**Repository:** \[https://github.com/harsha2412/shinyapp-assignment4-who\]\
+**Repository:** \[https://github.com/harsha2412/shinyapp-assignment4-who\] \
 **Live application:** \[app link after deployment\]
 
 ## Project Purpose
@@ -160,6 +160,7 @@ estimates may not be fully reflected in the available standard errors.
   `risk_factor_data.csv`              Risk-factor prevalence subset of data 
                                       created by data_prep.R and used for the
                                       risk-factor analysis.
+                                      
   -----------------------------------------------------------------------
 
 ## Instructions to Run the Application
@@ -200,11 +201,11 @@ contributions was:
     with overview and app skeleton (app.R) constructed. WHO dataset was uploaded 
     as a CSV file. (Harsha)
 2.  Input_data.R created to process, filter and sort data for use in app.
-3.  Separate branches were created for 4 tabs-
-      a. Tab 1- Branch feature_map_view (Harsha)
-      b. Tab 2- Branch dimension_analysis (Manya)
-      c. Tab 3- Branch z_test_within_country (Manya)
-      d. Tab 4- Branch new_branch_for_risk_factors (Harsha)
+3.  Separate branches were created for 4 tabs-\
+      a. Tab 1- Branch feature_map_view (Harsha)\
+      b. Tab 2- Branch dimension_analysis (Manya)\
+      c. Tab 3- Branch z_test_within_country (Manya)\
+      d. Tab 4- Branch new_branch_for_risk_factors (Harsha)\
 4.  Each contributor pulled in changes from main and merged into feature branch, 
     committed changes and pushed to origin before submitted PR for contributor
     review. Once Tab 1 merge was completed, the process was repeated for Tab 2 
