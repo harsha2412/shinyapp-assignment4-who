@@ -47,15 +47,14 @@ ui <- navbarPage(theme= shinytheme("cosmo"), #feel free to change theme
   tabPanel("Map View",
            fluidRow(
              column(12,
-                    h3("Inter Country Prevalence Comparison"),
-                    p("This tab compares disease prevalence across 192 countries using a choropleth heat map with configurable classification strategies and a ranked table of the highest prevalence countries.")
+                    h3("About the map"),
+                    p("This map shows the heat map of the disease prevalence across 192 countries. The heat map can be generated with different classification strategies as shown below.")
+                
              )
            ),
            hr(),
            tabsetPanel(
              tabPanel("Heat Map",
-                      h4("About the Heat Map"),
-                      p("The heat map below visualizes disease prevalence using a 5-class color scheme. Select a classification strategy from the sidebar to change how countries are grouped into color categories."),
                       sidebarLayout(
                         sidebarPanel(
                           selectInput("map_class_method",
